@@ -1,0 +1,221 @@
+using System.Security.Claims;
+using Masrofy.Models;
+using Masrofy.Services;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.Google;
+
+namespace Masrofy.Endpoints;
+
+public static class ApiEndpoints
+{
+    public static void MapApi(this WebApplication app)
+    {
+        app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+
+        MapGoogleAuth(app);
+
+        var open = app.MapGroup("/api").RequireRateLimiting("auth");
+        open.MapPost("/register", async (Credentials c, AccountService acc, HttpContext http, IConfiguration cfg, CancellationToken ct) =>
+        {
+            if (!cfg.GetValue("AllowRegistration", true)) throw new AppException(403, "err.registrationClosed");
+            await SignIn(http, await acc.RegisterAsync(c.Username, c.Password, c.Email, BaseUrl(http), Messages.RequestLang(http), ct), acc, ct);
+            return Results.Ok();
+        });
+        open.MapPost("/login", async (Credentials c, AccountService acc, HttpContext http, CancellationToken ct) =>
+        {
+            var user = await acc.LoginAsync(c.Username, c.Password, ct);
+            if (user.TwoFactorEnabled && user.TwoFactorSecret is not null)
+            {
+                var pending = new ClaimsPrincipal(new ClaimsIdentity(
+                    [new Claim(ClaimTypes.NameIdentifier, user.Id.ToString())], "TwoFactor"));
+                await http.SignInAsync("TwoFactor", pending, new AuthenticationProperties
+                {
+                    ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(10)
+                });
+                return Results.Ok(new { twoFactor = true });
+            }
+            await SignIn(http, user, acc, ct);
+            return Results.Ok();
+        });
+        open.MapPost("/2fa/verify", async (CodeRequest r, AccountService acc, HttpContext http, CancellationToken ct) =>
+        {
+            var auth = await http.AuthenticateAsync("TwoFactor");
+            var idc = auth.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (!auth.Succeeded || idc is null || !int.TryParse(idc, out var uid))
+                throw new AppException(401, "err.reauth");
+            var user = await acc.VerifyTwoFactorLoginAsync(uid, r.Code, ct);
+            await http.SignOutAsync("TwoFactor");
+            await SignIn(http, user, acc, ct);
+            return Results.Ok();
+        });
+        open.MapPost("/forgot-password", async (ForgotRequest r, AccountService acc, HttpContext http, CancellationToken ct) =>
+        {
+            await acc.ForgotPasswordAsync(r.Email, BaseUrl(http), Messages.RequestLang(http), ct);
+            return Results.Ok(new { ok = true });
+        });
+        open.MapPost("/reset-password", async (ResetRequest r, AccountService acc, CancellationToken ct) =>
+        {
+            await acc.ResetPasswordAsync(r.Token, r.Password, ct);
+            return Results.Ok();
+        });
+        app.MapGet("/verify-email", async (string? token, AccountService acc, CancellationToken ct) =>
+        {
+            try
+            {
+                await acc.VerifyEmailAsync(token, ct);
+                return Results.Redirect("/?emailVerified=1");
+            }
+            catch (AppException)
+            {
+                return Results.Redirect("/?verifyError=1");
+            }
+        }).RequireRateLimiting("auth");
+        app.MapPost("/api/logout", async (HttpContext http) => { await http.SignOutAsync(); return Results.Ok(); });
+
+        var api = app.MapGroup("/api").RequireAuthorization();
+        api.MapGet("/me", async (ClaimsPrincipal u, AccountService acc, CancellationToken ct) =>
+            Results.Ok(await acc.GetMeAsync(Uid(u), ct)));
+        api.MapGet("/data", async (string month, ClaimsPrincipal u, BudgetService s, CancellationToken ct) =>
+            Results.Ok(await s.GetMonthAsync(Uid(u), month, ct)));
+        api.MapGet("/history", async (int? months, ClaimsPrincipal u, BudgetService s, CancellationToken ct) =>
+            Results.Ok(await s.GetHistoryAsync(Uid(u), months ?? 12, ct)));
+        api.MapPut("/settings", async (SettingsRequest r, ClaimsPrincipal u, BudgetService s, CancellationToken ct) =>
+        { await s.UpdateSettingsAsync(Uid(u), r, ct); return Results.Ok(); });
+
+        api.MapPost("/logout-all", async (ClaimsPrincipal u, AccountService acc, HttpContext http, CancellationToken ct) =>
+        {
+            await acc.RotateStampAsync(Uid(u), ct);
+            await http.SignOutAsync();
+            return Results.Ok();
+        });
+        api.MapPost("/verify/resend", async (ClaimsPrincipal u, AccountService acc, HttpContext http, CancellationToken ct) =>
+        {
+            await acc.ResendVerificationAsync(Uid(u), BaseUrl(http), Messages.RequestLang(http), ct);
+            return Results.Ok();
+        });
+
+        api.MapPost("/expenses", async (ExpenseRequest r, ClaimsPrincipal u, BudgetService s, CancellationToken ct) =>
+        { await s.AddExpenseAsync(Uid(u), r, ct); return Results.Ok(); });
+        api.MapPut("/expenses/{id:int}", async (int id, ExpenseRequest r, ClaimsPrincipal u, BudgetService s, CancellationToken ct) =>
+        { await s.UpdateExpenseAsync(Uid(u), id, r, ct); return Results.Ok(); });
+        api.MapDelete("/expenses/{id:int}", async (int id, ClaimsPrincipal u, BudgetService s, CancellationToken ct) =>
+        { await s.DeleteExpenseAsync(Uid(u), id, ct); return Results.Ok(); });
+
+        api.MapPost("/fixed", async (FixedRequest r, ClaimsPrincipal u, BudgetService s, CancellationToken ct) =>
+        { await s.AddFixedAsync(Uid(u), r, ct); return Results.Ok(); });
+        api.MapDelete("/fixed/{id:int}", async (int id, ClaimsPrincipal u, BudgetService s, CancellationToken ct) =>
+        { await s.DeleteFixedAsync(Uid(u), id, ct); return Results.Ok(); });
+        api.MapPost("/fixed/{id:int}/pay", async (int id, string month, bool paid, ClaimsPrincipal u, BudgetService s, CancellationToken ct) =>
+        { await s.SetPaidAsync(Uid(u), id, month, paid, ct); return Results.Ok(); });
+
+        api.MapPut("/budgets", async (List<CategoryBudgetRequest> r, ClaimsPrincipal u, BudgetService s, CancellationToken ct) =>
+        { await s.ReplaceBudgetsAsync(Uid(u), r, ct); return Results.Ok(); });
+        api.MapPost("/income", async (IncomeEntryRequest r, ClaimsPrincipal u, BudgetService s, CancellationToken ct) =>
+        { await s.AddIncomeEntryAsync(Uid(u), r, ct); return Results.Ok(); });
+        api.MapDelete("/income/{id:int}", async (int id, ClaimsPrincipal u, BudgetService s, CancellationToken ct) =>
+        { await s.DeleteIncomeEntryAsync(Uid(u), id, ct); return Results.Ok(); });
+
+        api.MapPost("/password", async (PasswordChangeRequest r, ClaimsPrincipal u, AccountService acc, HttpContext http, CancellationToken ct) =>
+        {
+            var user = await acc.ChangePasswordAsync(Uid(u), r.OldPassword, r.NewPassword, ct);
+            await SignIn(http, user, acc, ct); // keep this session, kill the others
+            return Results.Ok();
+        });
+
+        api.MapPost("/2fa/setup", async (ClaimsPrincipal u, AccountService acc, CancellationToken ct) =>
+            Results.Ok(await acc.SetupTwoFactorAsync(Uid(u), ct)));
+        api.MapGet("/2fa/qr", async (ClaimsPrincipal u, AccountService acc, CancellationToken ct) =>
+        {
+            var uri = await acc.GetTwoFactorQrUriAsync(Uid(u), ct);
+            using var gen = new QRCoder.QRCodeGenerator();
+            using var data = gen.CreateQrCode(uri, QRCoder.QRCodeGenerator.ECCLevel.Q);
+            using var qr = new QRCoder.PngByteQRCode(data);
+            return Results.Bytes(qr.GetGraphic(8), "image/png");
+        });
+        api.MapPost("/2fa/enable", async (CodeRequest r, ClaimsPrincipal u, AccountService acc, CancellationToken ct) =>
+        { await acc.EnableTwoFactorAsync(Uid(u), r.Code, ct); return Results.Ok(); });
+        api.MapPost("/2fa/disable", async (CodeRequest r, ClaimsPrincipal u, AccountService acc, CancellationToken ct) =>
+        { await acc.DisableTwoFactorAsync(Uid(u), r.Code, ct); return Results.Ok(); });
+
+        api.MapGet("/family", async (ClaimsPrincipal u, AccountService acc, CancellationToken ct) =>
+            Results.Ok(await acc.GetFamilyAsync(Uid(u), ct)));
+        api.MapPost("/family", async (FamilyCreateRequest r, ClaimsPrincipal u, AccountService acc, CancellationToken ct) =>
+            Results.Ok(await acc.CreateFamilyAsync(Uid(u), r.Name, ct)));
+        api.MapPost("/family/join", async (FamilyJoinRequest r, ClaimsPrincipal u, AccountService acc, CancellationToken ct) =>
+            Results.Ok(await acc.JoinFamilyAsync(Uid(u), r.Code, ct)));
+        api.MapPost("/family/leave", async (ClaimsPrincipal u, AccountService acc, CancellationToken ct) =>
+        { await acc.LeaveFamilyAsync(Uid(u), ct); return Results.Ok(); });
+    }
+
+    private static int Uid(ClaimsPrincipal u) => int.Parse(u.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+    private static void MapGoogleAuth(WebApplication app)
+    {
+        var g = app.MapGroup("/auth/google");
+        g.MapGet("/status", (IConfiguration cfg) => Results.Ok(new { enabled = GoogleConfigured(cfg) }));
+        g.MapGet("/login", (string? returnUrl, IConfiguration cfg) =>
+        {
+            if (!GoogleConfigured(cfg)) throw new AppException(404, "err.googleNotConfigured");
+            var target = LocalUrl(returnUrl) ? returnUrl! : "/";
+            var props = new AuthenticationProperties
+            {
+                RedirectUri = "/auth/google/signed-in",
+                Items = { ["returnUrl"] = target }
+            };
+            return Results.Challenge(props, [GoogleDefaults.AuthenticationScheme]);
+        }).RequireRateLimiting("auth");
+        g.MapGet("/signed-in", async (HttpContext http, AccountService acc, IConfiguration cfg, CancellationToken ct) =>
+        {
+            var auth = await http.AuthenticateAsync();
+            if (auth.Principal?.Identity?.IsAuthenticated != true)
+                return Results.Redirect("/?loginError=google");
+
+            var returnUrl = "/";
+            var items = auth.Properties?.Items;
+            if (items is not null && items.TryGetValue("returnUrl", out var ru) && !string.IsNullOrEmpty(ru))
+                returnUrl = ru;
+            try
+            {
+                var user = await acc.SignInWithGoogleAsync(
+                    auth.Principal.FindFirstValue(ClaimTypes.Email),
+                    auth.Principal.FindFirstValue(ClaimTypes.Name),
+                    cfg.GetValue("AllowRegistration", true), ct);
+                await SignIn(http, user, acc, ct);
+                return Results.Redirect(LocalUrl(returnUrl) ? returnUrl! : "/");
+            }
+            catch (AppException e)
+            {
+                await http.SignOutAsync();
+                return Results.Redirect("/?loginError=" + Uri.EscapeDataString(e.Message));
+            }
+        });
+    }
+
+    private static bool GoogleConfigured(IConfiguration cfg) =>
+        !string.IsNullOrWhiteSpace(cfg["Authentication:Google:ClientId"]) &&
+        !string.IsNullOrWhiteSpace(cfg["Authentication:Google:ClientSecret"]);
+
+    private static bool LocalUrl(string? url) =>
+        !string.IsNullOrEmpty(url) && url[0] == '/' &&
+        (url.Length == 1 || (url[1] != '/' && url[1] != '\\')) && !url.Contains('\\');
+
+    private static string BaseUrl(HttpContext http) =>
+        $"{http.Request.Scheme}://{http.Request.Headers.Host}";
+
+    private static async Task SignIn(HttpContext http, User user, AccountService acc, CancellationToken ct)
+    {
+        await acc.EnsureStampAsync(user, ct);
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new(ClaimTypes.Name, user.Username),
+            new("stamp", user.AuthStamp ?? ""),
+            new("emailv", user.Email is null || user.EmailVerified ? "1" : "0")
+        };
+        if (user.Email is not null) claims.Add(new Claim(ClaimTypes.Email, user.Email));
+        if (user.ExternalProvider is not null) claims.Add(new Claim("external", "1"));
+        var id = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+        await http.SignInAsync(new ClaimsPrincipal(id), new AuthenticationProperties { IsPersistent = true });
+    }
+}
