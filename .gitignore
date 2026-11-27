@@ -2,4 +2,6 @@ bin/
 obj/
 .vs/
 *.user
-data/
+*.db
+*.db-wal
+*.db-shm
