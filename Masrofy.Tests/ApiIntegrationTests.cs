@@ -467,3 +467,48 @@ public sealed class GoogleFactory : WebApplicationFactory<Program>
         try { if (File.Exists(_dbPath)) File.Delete(_dbPath); } catch { }
     }
 }
+
+public class RateLimitTests : IClassFixture<RateLimitFactory>
+{
+    private readonly RateLimitFactory _factory;
+
+    public RateLimitTests(RateLimitFactory factory) => _factory = factory;
+
+    [Fact]
+    public async Task Login_Returns429AfterConfiguredPermits()
+    {
+        var client = _factory.CreateClient();
+        var statuses = new List<HttpStatusCode>();
+        for (var i = 0; i < 4; i++)
+        {
+            var r = await client.PostAsJsonAsync("/api/login",
+                new { username = "nobody", password = "wrong-password" });
+            statuses.Add(r.StatusCode);
+        }
+
+        Assert.NotEqual(HttpStatusCode.TooManyRequests, statuses[0]);
+        Assert.NotEqual(HttpStatusCode.TooManyRequests, statuses[1]);
+        Assert.Equal(HttpStatusCode.TooManyRequests, statuses[2]);
+        Assert.Equal(HttpStatusCode.TooManyRequests, statuses[3]);
+    }
+}
+
+public sealed class RateLimitFactory : WebApplicationFactory<Program>
+{
+    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), "masrofy-test-" + Guid.NewGuid().ToString("N") + ".db");
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseSetting("ConnectionStrings:Default", $"Data Source={_dbPath}");
+        builder.UseSetting("AllowRegistration", "true");
+        builder.UseSetting("EnableHttpsRedirect", "false");
+        builder.UseSetting("AuthRateLimitPerMinute", "2");
+        builder.UseSetting("Serilog:MinimumLevel:Default", "Warning");
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        try { if (File.Exists(_dbPath)) File.Delete(_dbPath); } catch { }
+    }
+}

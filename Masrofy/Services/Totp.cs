@@ -13,7 +13,10 @@ public static class Totp
         $"otpauth://totp/{Uri.EscapeDataString(issuer)}:{Uri.EscapeDataString(account)}" +
         $"?secret={secret}&issuer={Uri.EscapeDataString(issuer)}&algorithm=SHA1&digits=6&period=30";
 
-    public static bool Verify(string? secret, string? code, int window = 1)
+    public static bool Verify(string? secret, string? code, int window = 1) =>
+        VerifyAt(secret, code, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), window);
+
+    public static bool VerifyAt(string? secret, string? code, long unixSeconds, int window = 1)
     {
         if (string.IsNullOrWhiteSpace(secret)) return false;
         code = (code ?? "").Trim();
@@ -23,7 +26,7 @@ public static class Totp
         catch { return false; }
         if (key.Length == 0) return false;
 
-        var counter = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30;
+        var counter = unixSeconds / 30;
         var expectedBytes = Encoding.ASCII.GetBytes(code);
         for (var i = -window; i <= window; i++)
         {
@@ -34,11 +37,11 @@ public static class Totp
         return false;
     }
 
-    public static string CurrentCode(string secret)
-    {
-        var key = Base32Decode(secret);
-        return Compute(key, DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30);
-    }
+    public static string CurrentCode(string secret) =>
+        CodeAt(secret, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+
+    public static string CodeAt(string secret, long unixSeconds) =>
+        Compute(Base32Decode(secret), unixSeconds / 30);
 
     private static string Compute(byte[] key, long counter)
     {
