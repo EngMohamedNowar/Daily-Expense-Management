@@ -52,6 +52,7 @@ public static class Messages
         ["err.invalidAmount"] = ("المبلغ غير صالح", "Invalid amount"),
         ["err.invalidMonth"] = ("الشهر غير صالح", "Invalid month"),
         // misc
+        ["err.badRequest"] = ("الطلب غير صالح، جرّب تاني", "Invalid request, please try again"),
         ["err.unexpected"] = ("حصل خطأ غير متوقع", "Something went wrong"),
         ["err.badOrigin"] = ("طلب من مصدر غير موثوق", "Request from an untrusted origin"),
     };

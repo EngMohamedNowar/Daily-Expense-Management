@@ -1,6 +1,6 @@
 var CATS = ['طعام', 'مواصلات', 'فواتير', 'صحة', 'ترفيه', 'ملابس', 'تعليم', 'أخرى'];
 var CAT_ICON = { 'طعام': '🍽️', 'مواصلات': '🚌', 'فواتير': '🧾', 'صحة': '💊', 'ترفيه': '🎮', 'ملابس': '👕', 'تعليم': '📚', 'أخرى': '📌' };
-var COL = ['#0f9d58', '#2e86c1', '#d97706', '#e05252', '#8b5cf6', '#ea580c', '#0891b2', '#64748b'];
+var COL = ['#1d4ed8', '#0ea5e9', '#4338ca', '#38bdf8', '#7c3aed', '#1d4ed8', '#6366f1', '#64748b'];
 var D = { income: 0, baseIncome: 0, savePct: 20, currency: 'جنيه', expenses: [], fixed: [], budgets: [], incomeEntries: [], members: [] };
 var HISTORY = [], timer, editId = null, catSel = 'طعام';
 var mode = 'login'; // login | register | forgot | reset | 2fa

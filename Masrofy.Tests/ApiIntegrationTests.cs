@@ -1,9 +1,15 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
+using Masrofy.Data;
+using Masrofy.Models;
 using Masrofy.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Masrofy.Tests;
 
@@ -380,6 +386,116 @@ public class ApiIntegrationTests : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.OK, login2.StatusCode);
         Assert.True(string.IsNullOrWhiteSpace(await login2.Content.ReadAsStringAsync()));
         Assert.Equal(HttpStatusCode.OK, (await clientC.GetAsync("/api/me")).StatusCode);
+    }
+
+    [Fact]
+    public async Task UnverifiedSession_DoesNotBlockLoginAsAnotherUser()
+    {
+        var holderUser = "u" + Guid.NewGuid().ToString("N")[..10];
+        var holder = NewClient();
+        var reg = await holder.PostAsJsonAsync("/api/register",
+            new { username = holderUser, password = "password1", email = holderUser + "@example.com" });
+        Assert.Equal(HttpStatusCode.OK, reg.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await holder.GetAsync("/api/data?month=2026-11")).StatusCode);
+
+        var other = "u" + Guid.NewGuid().ToString("N")[..10];
+        var seed = NewClient();
+        await seed.PostAsJsonAsync("/api/register", new { username = other, password = "password1" });
+
+        // the browser still holds the unverified cookie, yet sign-in itself is public
+        var login = await holder.PostAsJsonAsync("/api/login", new { username = other, password = "password1" });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+
+        var me = await holder.GetFromJsonAsync<Me>("/api/me");
+        Assert.Equal(other, me!.Username);
+        Assert.Equal(HttpStatusCode.OK, (await holder.GetAsync("/api/data?month=2026-11")).StatusCode);
+    }
+
+    [Fact]
+    public async Task UnverifiedSession_DoesNotBlockForgotPasswordOrRegister()
+    {
+        var holderUser = "u" + Guid.NewGuid().ToString("N")[..10];
+        var holder = NewClient();
+        await holder.PostAsJsonAsync("/api/register",
+            new { username = holderUser, password = "password1", email = holderUser + "@example.com" });
+
+        var forgot = await holder.PostAsJsonAsync("/api/forgot-password", new { email = "nobody@example.com" });
+        Assert.Equal(HttpStatusCode.OK, forgot.StatusCode);
+
+        var fresh = "u" + Guid.NewGuid().ToString("N")[..10];
+        var reg = await holder.PostAsJsonAsync("/api/register", new { username = fresh, password = "password1" });
+        Assert.Equal(HttpStatusCode.OK, reg.StatusCode);
+    }
+
+    [Fact]
+    public async Task StaleSession_DoesNotBlockLoginAfterStampRotation()
+    {
+        var user = "u" + Guid.NewGuid().ToString("N")[..10];
+        var deviceA = NewClient();
+        await deviceA.PostAsJsonAsync("/api/register", new { username = user, password = "password1" });
+
+        var deviceB = NewClient();
+        await deviceB.PostAsJsonAsync("/api/login", new { username = user, password = "password1" });
+        var change = await deviceB.PostAsJsonAsync("/api/password",
+            new { oldPassword = "password1", newPassword = "newpass99" });
+        Assert.Equal(HttpStatusCode.OK, change.StatusCode);
+
+        // deviceA still carries the pre-rotation cookie; signing in must still work
+        var login = await deviceA.PostAsJsonAsync("/api/login", new { username = user, password = "newpass99" });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await deviceA.GetAsync("/api/me")).StatusCode);
+    }
+
+    [Fact]
+    public async Task ResetPassword_WorksWhileAnOldSessionCookieIsPresent()
+    {
+        var user = "u" + Guid.NewGuid().ToString("N")[..10];
+        var email = user + "@example.com";
+        var deviceA = NewClient();
+        var reg = await deviceA.PostAsJsonAsync("/api/register",
+            new { username = user, password = "password1", email = email });
+        Assert.Equal(HttpStatusCode.OK, reg.StatusCode);
+
+        var token = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
+        await IssueResetTokenAsync(email, token);
+
+        var reset = await deviceA.PostAsJsonAsync("/api/reset-password", new { token, password = "resetpw99" });
+        Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
+
+        // the reset rotated the stamp, so the cookie held by deviceA is stale by design;
+        // signing in with the new password must still work first time
+        var login = await deviceA.PostAsJsonAsync("/api/login", new { username = user, password = "resetpw99" });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await deviceA.GetAsync("/api/me")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("{oops")]
+    [InlineData("")]
+    [InlineData("not json at all")]
+    public async Task MalformedJsonBody_Returns400Not500(string payload)
+    {
+        var client = NewClient();
+        var r = await client.PostAsync("/api/login",
+            new StringContent(payload, Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        var body = await r.Content.ReadFromJsonAsync<ProblemDetails>();
+        Assert.Equal("err.badRequest", body!.Extensions["code"]!.ToString());
+    }
+
+    private async Task IssueResetTokenAsync(string email, string token)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var uid = await db.Users.AsNoTracking().Where(u => u.Email == email).Select(u => u.Id).FirstAsync();
+        db.EmailTokens.Add(new EmailToken
+        {
+            UserId = uid,
+            Purpose = "reset",
+            TokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token))),
+            ExpiresAt = DateTime.UtcNow.AddMinutes(30)
+        });
+        await db.SaveChangesAsync();
     }
 
     private sealed record Me(string Username, string? Email, bool EmailVerified, bool External, bool TwoFactor);
