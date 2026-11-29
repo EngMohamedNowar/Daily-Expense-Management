@@ -110,6 +110,8 @@ app.UseExceptionHandler(a => a.Run(async ctx =>
     var (code, key) = ex switch
     {
         AppException e => (e.Status, e.Message),
+        // a body we could not read is a client error, not a server failure
+        BadHttpRequestException b => (b.StatusCode, "err.badRequest"),
         _ => (500, "err.unexpected")
     };
     if (code == 500) app.Logger.LogError(ex, "Unhandled exception");
@@ -166,9 +168,14 @@ app.UseAuthentication();
 // Per-request checks for authenticated API calls:
 //  1. session stamp must match the user's current AuthStamp (kills "signed out everywhere" sessions)
 //  2. accounts with an unverified email may only reach the verification endpoints.
+// Both are skipped for the endpoints that establish or recover a session: whatever
+// cookie this browser already holds (stale, rotated or unverified) must never be able
+// to block login, registration, 2FA verification or password recovery.
 app.Use(async (ctx, next) =>
 {
-    if (ctx.User.Identity?.IsAuthenticated == true && ctx.Request.Path.StartsWithSegments("/api"))
+    if (ctx.User.Identity?.IsAuthenticated == true &&
+        ctx.Request.Path.StartsWithSegments("/api") &&
+        !SessionIndependent(ctx.Request.Path))
     {
         var db = ctx.RequestServices.GetRequiredService<AppDbContext>();
         var idClaim = ctx.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
@@ -200,6 +207,16 @@ app.Use(async (ctx, next) =>
 app.UseAuthorization();
 app.MapApi();
 app.Run();
+
+static bool SessionIndependent(PathString path) =>
+    IsPath(path, "/api/login") ||
+    IsPath(path, "/api/register") ||
+    IsPath(path, "/api/2fa/verify") ||
+    IsPath(path, "/api/forgot-password") ||
+    IsPath(path, "/api/reset-password");
+
+static bool IsPath(PathString path, string value) =>
+    string.Equals(path.Value, value, StringComparison.OrdinalIgnoreCase);
 
 static bool VerificationExempt(PathString path) =>
     path.StartsWithSegments("/api/me") ||
