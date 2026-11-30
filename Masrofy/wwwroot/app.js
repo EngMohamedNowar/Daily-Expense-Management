@@ -179,6 +179,13 @@ async function load() {
     $('userName').hidden = !me.username;
     twoFactorOn = !!me.twoFactor;
     renderTfa();
+    if (me.email && me.emailVerified) {
+      $('gmailStatus').textContent = me.email;
+      $('gmailLink').textContent = t('settings.gmail.relink');
+    } else {
+      $('gmailStatus').textContent = t('settings.gmail.none');
+      $('gmailLink').textContent = t('settings.gmail.link');
+    }
     if (me.email && !me.emailVerified) showVerify();
     else if (!justVerified) hideVerify();
   }).catch(function () {});
@@ -610,6 +617,16 @@ $('lbtn').onclick = async function () {
       showLerr((jr && jr.title) || t('login.genericError'));
       return;
     }
+    if (m === '2fa') {
+      var rv = await fetch('/api/2fa/verify', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: $('l2fa').value })
+      });
+      if (rv.ok) { afterLogin(); return; }
+      var jv = null; try { jv = await rv.json() } catch (e) {}
+      showLerr(rv.status === 429 ? t('login.rateLimit') : (jv && jv.title) || t('login.genericError'));
+      return;
+    }
     var body = { username: $('lu').value, password: $('lp').value };
     if (m === 'register') body.email = $('lemail').value;
     var r = await fetch(m === 'register' ? '/api/register' : '/api/login', {
@@ -660,13 +677,28 @@ function fetchGoogleStatus() {
     if (s && s.enabled) { googleOn = true; updateLoginTexts() }
   }).catch(function () {});
 }
+$('gmailLink').onclick = function () {
+  if (!googleOn) { $('gmailMsg').className = 'err'; $('gmailMsg').textContent = t('err.googleNotConfigured'); return }
+  location.href = '/auth/google/login?link=1&returnUrl=' + encodeURIComponent(location.pathname);
+};
 function checkLoginError() {
   var p = new URLSearchParams(location.search);
   var err = p.get('loginError');
   var reset = p.get('resetToken');
   var ev = p.get('emailVerified');
   var ve = p.get('verifyError');
+  var gl = p.get('gmailLinked');
   if (ev) justVerified = true;
+  if (gl) {
+    var gm = $('gmailMsg');
+    gm.className = 'ok-msg';
+    gm.textContent = t('settings.gmail.linked');
+    if ($('login').hidden) {
+      location.hash = '#settings';
+      $('secSec').open = true;
+      $('secSec').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+  }
   if (reset) {
     mode = 'reset'; resetToken = reset;
     $('login').hidden = false; hideVerify();
@@ -681,7 +713,7 @@ function checkLoginError() {
     $('login').hidden = false;
     showLerr(t('verify.failed'));
   }
-  if (err || reset || ve || ev) history.replaceState(null, '', location.pathname);
+  if (err || reset || ve || ev || gl) history.replaceState(null, '', location.pathname);
 }
 
 /* email verification wall */

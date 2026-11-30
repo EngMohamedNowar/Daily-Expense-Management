@@ -13,7 +13,7 @@ public static class Totp
         $"otpauth://totp/{Uri.EscapeDataString(issuer)}:{Uri.EscapeDataString(account)}" +
         $"?secret={secret}&issuer={Uri.EscapeDataString(issuer)}&algorithm=SHA1&digits=6&period=30";
 
-    public static bool Verify(string? secret, string? code, int window = 1) =>
+    public static bool Verify(string? secret, string? code, int window = 2) =>
         VerifyAt(secret, code, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), window);
 
     public static bool VerifyAt(string? secret, string? code, long unixSeconds, int window = 1)

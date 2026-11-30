@@ -154,7 +154,7 @@ public static class ApiEndpoints
     {
         var g = app.MapGroup("/auth/google");
         g.MapGet("/status", (IConfiguration cfg) => Results.Ok(new { enabled = GoogleConfigured(cfg) }));
-        g.MapGet("/login", (string? returnUrl, IConfiguration cfg) =>
+        g.MapGet("/login", async (HttpContext http, IConfiguration cfg, string? returnUrl = null, bool link = false) =>
         {
             if (!GoogleConfigured(cfg)) throw new AppException(404, "err.googleNotConfigured");
             var target = LocalUrl(returnUrl) ? returnUrl! : "/";
@@ -163,6 +163,15 @@ public static class ApiEndpoints
                 RedirectUri = "/auth/google/signed-in",
                 Items = { ["returnUrl"] = target }
             };
+            if (link)
+            {
+                var sessionAuth = await http.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                var uid = sessionAuth.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (!sessionAuth.Succeeded || uid is null)
+                    return Results.Redirect("/?loginError=google");
+                props.Items["link"] = "1";
+                props.Items["linkUid"] = uid;
+            }
             return Results.Challenge(props, [GoogleDefaults.AuthenticationScheme]);
         }).RequireRateLimiting("auth");
         g.MapGet("/signed-in", async (HttpContext http, AccountService acc, IConfiguration cfg, CancellationToken ct) =>
@@ -175,6 +184,26 @@ public static class ApiEndpoints
             var items = auth.Properties?.Items;
             if (items is not null && items.TryGetValue("returnUrl", out var ru) && !string.IsNullOrEmpty(ru))
                 returnUrl = ru;
+
+            var isLink = items is not null && items.TryGetValue("link", out var lv) && lv == "1";
+            if (isLink)
+            {
+                if (items is null || !items.TryGetValue("linkUid", out var linkUid) || !int.TryParse(linkUid, out var uid))
+                    return Results.Redirect("/?loginError=google");
+                try
+                {
+                    var linked = await acc.LinkGoogleAsync(uid, auth.Principal.FindFirstValue(ClaimTypes.Email), ct);
+                    await SignIn(http, linked, acc, ct);
+                    var sep = returnUrl.Contains('?') ? '&' : '?';
+                    return Results.Redirect(returnUrl + sep + "gmailLinked=1");
+                }
+                catch (AppException e)
+                {
+                    await http.SignOutAsync();
+                    return Results.Redirect("/?loginError=" + Uri.EscapeDataString(e.Message));
+                }
+            }
+
             try
             {
                 var user = await acc.SignInWithGoogleAsync(

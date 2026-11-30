@@ -43,7 +43,7 @@ public class LocaleTests
         Assert.True(missingInEn.Count == 0 && missingInAr.Count == 0,
             $"locale key mismatch — missing in en: [{string.Join(", ", missingInEn)}], " +
             $"missing in ar: [{string.Join(", ", missingInAr)}]");
-        Assert.Equal(231, ar.Count);
+        Assert.Equal(236, ar.Count);
     }
 
     [Fact]
