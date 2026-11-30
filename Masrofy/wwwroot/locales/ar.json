@@ -172,6 +172,11 @@
   "settings.sec.disabled": "اتوقف التحقق بخطوتين ✓",
   "settings.logoutAll": "تسجيل الخروج من كل الأجهزة",
   "settings.logoutAllHint": "ينهي كل الجلسات على كل الأجهزة",
+  "settings.gmail.title": "البريد الإلكتروني / Gmail",
+  "settings.gmail.none": "غير مرتبط",
+  "settings.gmail.link": "اربط حساب Gmail",
+  "settings.gmail.relink": "تغيير / إعادة ربط Gmail",
+  "settings.gmail.linked": "تم ربط Gmail بنجاح ✓",
 
   "settings.fam.title": "👨‍👩‍👧 مشاركة الميزانية مع عائلة",
   "settings.fam.name": "اسم العائلة",

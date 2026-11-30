@@ -172,6 +172,11 @@
   "settings.sec.disabled": "Two-factor disabled ✓",
   "settings.logoutAll": "Sign out everywhere",
   "settings.logoutAllHint": "Ends every session on every device",
+  "settings.gmail.title": "Email / Gmail",
+  "settings.gmail.none": "Not linked",
+  "settings.gmail.link": "Link Gmail account",
+  "settings.gmail.relink": "Change / re-link Gmail",
+  "settings.gmail.linked": "Gmail linked successfully ✓",
 
   "settings.fam.title": "👨‍👩‍👧 Share budget with family",
   "settings.fam.name": "Family name",

@@ -327,7 +327,7 @@ public class AccountService(AppDbContext db, EmailService email, ILogger<Account
             ?? throw new AppException(401, "err.reauth");
         if (user.TwoFactorEnabled) throw new AppException(409, "err.twofaAlreadyEnabled");
         if (string.IsNullOrEmpty(user.TwoFactorSecret)) throw new AppException(400, "err.twofaSetupRequired");
-        if (!Totp.Verify(user.TwoFactorSecret, code)) throw new AppException(400, "err.twofaInvalidCode");
+        if (!Totp.Verify(user.TwoFactorSecret, code, window: 2)) throw new AppException(400, "err.twofaInvalidCode");
         user.TwoFactorEnabled = true;
         await db.SaveChangesAsync(ct);
         return user;
@@ -338,7 +338,7 @@ public class AccountService(AppDbContext db, EmailService email, ILogger<Account
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == uid, ct)
             ?? throw new AppException(401, "err.reauth");
         if (!user.TwoFactorEnabled) throw new AppException(400, "err.twofaNotEnabled");
-        if (!Totp.Verify(user.TwoFactorSecret, code)) throw new AppException(400, "err.twofaInvalidCode");
+        if (!Totp.Verify(user.TwoFactorSecret, code, window: 2)) throw new AppException(400, "err.twofaInvalidCode");
         user.TwoFactorEnabled = false;
         user.TwoFactorSecret = null;
         await db.SaveChangesAsync(ct);
@@ -351,8 +351,23 @@ public class AccountService(AppDbContext db, EmailService email, ILogger<Account
             ?? throw new AppException(401, "err.reauth");
         if (!user.TwoFactorEnabled || user.TwoFactorSecret is null)
             throw new AppException(400, "err.twofaNotEnabled");
-        if (!Totp.Verify(user.TwoFactorSecret, code)) throw new AppException(400, "err.twofaInvalidCode");
+        if (!Totp.Verify(user.TwoFactorSecret, code, window: 2)) throw new AppException(400, "err.twofaInvalidCode");
         await EnsureStampAsync(user, ct);
+        return user;
+    }
+
+    public async Task<User> LinkGoogleAsync(int uid, string? email, CancellationToken ct)
+    {
+        var normEmail = (email ?? "").Trim().ToLowerInvariant();
+        if (normEmail.Length is 0 or > 254 || !normEmail.Contains('@') || normEmail.StartsWith('@') || normEmail.EndsWith('@'))
+            throw new AppException(400, "err.googleNoEmail");
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == uid, ct)
+            ?? throw new AppException(401, "err.reauth");
+        if (await db.Users.AnyAsync(u => u.Email == normEmail && u.Id != uid, ct))
+            throw new AppException(409, "err.emailTaken");
+        user.Email = normEmail;
+        user.EmailVerified = true; // Google verified this address
+        await db.SaveChangesAsync(ct);
         return user;
     }
 
