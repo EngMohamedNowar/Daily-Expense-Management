@@ -5,7 +5,7 @@ public class AppException(int status, string message) : Exception(message)
     public int Status => status;
 }
 
-public record Credentials(string? Username, string? Password, string? Email);
+public record Credentials(string? Username, string? Password, string? Email, bool RememberMe = true);
 public record CodeRequest(string? Code);
 public record ResetRequest(string? Token, string? Password);
 public record ForgotRequest(string? Email);

@@ -17,6 +17,7 @@
   "login.username": "اسم المستخدم",
   "login.usernamePh": "اسمك",
   "login.password": "كلمة المرور",
+  "login.remember": "تذكرني",
   "login.signin": "دخول",
   "login.create": "إنشاء الحساب",
   "login.noAccount": "معندكش حساب؟ سجّل حساب جديد",
