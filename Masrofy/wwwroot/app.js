@@ -102,6 +102,7 @@ function updateLoginTexts() {
   $('lemailField').hidden = !(m === 'register' || m === 'forgot');
   $('lp2Field').hidden = m !== 'reset';
   $('l2faField').hidden = m !== '2fa';
+  $('lrememberField').hidden = !(m === 'login' || m === 'register');
   $('lforgotRow').hidden = m !== 'login';
   $('oauthBox').hidden = !(googleOn && m === 'login');
   $('lp').autocomplete = (m === 'register' || m === 'reset') ? 'new-password' : 'current-password';
@@ -627,7 +628,7 @@ $('lbtn').onclick = async function () {
       showLerr(rv.status === 429 ? t('login.rateLimit') : (jv && jv.title) || t('login.genericError'));
       return;
     }
-    var body = { username: $('lu').value, password: $('lp').value };
+    var body = { username: $('lu').value, password: $('lp').value, rememberMe: $('lremember').checked };
     if (m === 'register') body.email = $('lemail').value;
     var r = await fetch(m === 'register' ? '/api/register' : '/api/login', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },

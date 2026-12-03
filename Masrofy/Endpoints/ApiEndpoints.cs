@@ -19,7 +19,7 @@ public static class ApiEndpoints
         open.MapPost("/register", async (Credentials c, AccountService acc, HttpContext http, IConfiguration cfg, CancellationToken ct) =>
         {
             if (!cfg.GetValue("AllowRegistration", true)) throw new AppException(403, "err.registrationClosed");
-            await SignIn(http, await acc.RegisterAsync(c.Username, c.Password, c.Email, BaseUrl(http), Messages.RequestLang(http), ct), acc, ct);
+            await SignIn(http, await acc.RegisterAsync(c.Username, c.Password, c.Email, BaseUrl(http), Messages.RequestLang(http), ct), acc, ct, c.RememberMe);
             return Results.Ok();
         });
         open.MapPost("/login", async (Credentials c, AccountService acc, HttpContext http, CancellationToken ct) =>
@@ -31,11 +31,12 @@ public static class ApiEndpoints
                     [new Claim(ClaimTypes.NameIdentifier, user.Id.ToString())], "TwoFactor"));
                 await http.SignInAsync("TwoFactor", pending, new AuthenticationProperties
                 {
-                    ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(10)
+                    ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(10),
+                    Items = { ["rememberMe"] = c.RememberMe ? "1" : "0" }
                 });
                 return Results.Ok(new { twoFactor = true });
             }
-            await SignIn(http, user, acc, ct);
+            await SignIn(http, user, acc, ct, c.RememberMe);
             return Results.Ok();
         });
         open.MapPost("/2fa/verify", async (CodeRequest r, AccountService acc, HttpContext http, CancellationToken ct) =>
@@ -44,9 +45,10 @@ public static class ApiEndpoints
             var idc = auth.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
             if (!auth.Succeeded || idc is null || !int.TryParse(idc, out var uid))
                 throw new AppException(401, "err.reauth");
+            var rememberMe = auth.Properties?.Items.TryGetValue("rememberMe", out var rm) == true && rm == "1";
             var user = await acc.VerifyTwoFactorLoginAsync(uid, r.Code, ct);
             await http.SignOutAsync("TwoFactor");
-            await SignIn(http, user, acc, ct);
+            await SignIn(http, user, acc, ct, rememberMe);
             return Results.Ok();
         });
         open.MapPost("/forgot-password", async (ForgotRequest r, AccountService acc, HttpContext http, CancellationToken ct) =>
@@ -232,7 +234,7 @@ public static class ApiEndpoints
     private static string BaseUrl(HttpContext http) =>
         $"{http.Request.Scheme}://{http.Request.Headers.Host}";
 
-    private static async Task SignIn(HttpContext http, User user, AccountService acc, CancellationToken ct)
+    private static async Task SignIn(HttpContext http, User user, AccountService acc, CancellationToken ct, bool rememberMe = true)
     {
         await acc.EnsureStampAsync(user, ct);
         var claims = new List<Claim>
@@ -245,6 +247,6 @@ public static class ApiEndpoints
         if (user.Email is not null) claims.Add(new Claim(ClaimTypes.Email, user.Email));
         if (user.ExternalProvider is not null) claims.Add(new Claim("external", "1"));
         var id = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-        await http.SignInAsync(new ClaimsPrincipal(id), new AuthenticationProperties { IsPersistent = true });
+        await http.SignInAsync(new ClaimsPrincipal(id), new AuthenticationProperties { IsPersistent = rememberMe });
     }
 }
