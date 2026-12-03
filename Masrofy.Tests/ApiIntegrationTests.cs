@@ -527,6 +527,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("EnableHttpsRedirect", "false");
         builder.UseSetting("AuthRateLimitPerMinute", "10000");
         builder.UseSetting("Serilog:MinimumLevel:Default", "Warning");
+        builder.UseSetting("Authentication:Google:ClientId", "");
+        builder.UseSetting("Authentication:Google:ClientSecret", "");
     }
 
     protected override void Dispose(bool disposing)

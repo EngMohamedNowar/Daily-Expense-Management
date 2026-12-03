@@ -160,12 +160,16 @@ public class BudgetServiceTests : IDisposable
     [Fact]
     public async Task History_ReturnsRequestedMonthsInOrder()
     {
-        await _svc.AddExpenseAsync(_uid, new ExpenseRequest(100, "طعام", Day(2026, 10, 5), null), _ct);
-        await _svc.AddExpenseAsync(_uid, new ExpenseRequest(300, "طعام", Day(2026, 11, 5), null), _ct);
+        var now = DateTime.UtcNow;
+        var m1 = new DateOnly(now.Year, now.Month, 1).AddMonths(-2);
+        var m2 = new DateOnly(now.Year, now.Month, 1).AddMonths(-1);
+        var m3 = new DateOnly(now.Year, now.Month, 1);
+        await _svc.AddExpenseAsync(_uid, new ExpenseRequest(100, "طعام", new DateOnly(m2.Year, m2.Month, 5), null), _ct);
+        await _svc.AddExpenseAsync(_uid, new ExpenseRequest(300, "طعام", new DateOnly(m3.Year, m3.Month, 5), null), _ct);
         var hist = await _svc.GetHistoryAsync(_uid, 3, _ct);
         Assert.Equal(3, hist.Count);
-        Assert.Equal("2026-09", hist[0].Month);
-        Assert.Equal("2026-11", hist[2].Month);
+        Assert.Equal(m1.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture), hist[0].Month);
+        Assert.Equal(m3.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture), hist[2].Month);
         Assert.Equal(300, hist[2].Spent);
         Assert.Equal(100, hist[1].Spent);
         Assert.Equal(0, hist[0].Spent);

@@ -41,9 +41,9 @@ public class LocaleTests
         var missingInAr = en.Keys.Except(ar.Keys).OrderBy(k => k).ToList();
 
         Assert.True(missingInEn.Count == 0 && missingInAr.Count == 0,
-            $"locale key mismatch — missing in en: [{string.Join(", ", missingInEn)}], " +
+            $"locale key mismatch - missing in en: [{string.Join(", ", missingInEn)}], " +
             $"missing in ar: [{string.Join(", ", missingInAr)}]");
-        Assert.Equal(236, ar.Count);
+        Assert.Equal(237, ar.Count);
     }
 
     [Fact]
