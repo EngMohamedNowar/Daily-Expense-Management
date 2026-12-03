@@ -419,8 +419,78 @@ $('q').oninput = renderExpenses;
 $('catChips').addEventListener('click', function (ev) {
   var t2 = ev.target.closest('[data-chip]');
   if (!t2) return;
+  if (Date.now() < (window._catLpSuppressUntil || 0)) return;
   catSel = t2.dataset.chip;
   renderChips();
+});
+
+function _catChipFromEvent(ev) { return ev.target.closest('[data-chip]'); }
+function _clearCatSelection() { var s = window.getSelection && window.getSelection(); if (s) s.removeAllRanges(); }
+function _openCatMenu(name, x, y) {
+  if (typeof openCatMenu === 'function') { openCatMenu(name, x, y); return; }
+  var m = $('catMenu');
+  if (!m) return;
+  window.catMenuFor = name;
+  m.hidden = false;
+  var back = $('catMenuBack'); if (back) back.hidden = false;
+  m.style.left = x + 'px'; m.style.top = y + 'px';
+}
+$('catChips').addEventListener('contextmenu', function (ev) {
+  var chip = _catChipFromEvent(ev);
+  if (!chip) return;
+  ev.preventDefault();
+  _clearCatSelection();
+  var r = chip.getBoundingClientRect();
+  _openCatMenu(chip.dataset.chip, ev.clientX || (r.left + r.width / 2), ev.clientY || r.bottom);
+});
+$('catChips').addEventListener('selectstart', function (ev) {
+  if (_catChipFromEvent(ev)) ev.preventDefault();
+});
+(function () {
+  var timer = null, start = null, chip = null, longFired = false;
+  function cancel() { clearTimeout(timer); timer = null; start = null; chip = null; longFired = false; }
+  $('catChips').addEventListener('touchstart', function (ev) {
+    var c = _catChipFromEvent(ev);
+    if (!c || ev.touches.length !== 1) return;
+    cancel();
+    chip = c;
+    start = { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
+    timer = setTimeout(function () {
+      timer = null;
+      longFired = true;
+      window._catLpSuppressUntil = Date.now() + 800;
+      _clearCatSelection();
+      var r = chip.getBoundingClientRect();
+      _openCatMenu(chip.dataset.chip, r.left + r.width / 2, r.bottom);
+      try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
+    }, 500);
+  }, { passive: true });
+  $('catChips').addEventListener('touchmove', function (ev) {
+    if (!timer || !start) return;
+    var t = ev.touches[0];
+    if (!t) return;
+    if (Math.abs(t.clientX - start.x) > 10 || Math.abs(t.clientY - start.y) > 10) cancel();
+  }, { passive: true });
+  $('catChips').addEventListener('touchend', function (ev) {
+    if (longFired) {
+      ev.preventDefault();
+      _clearCatSelection();
+      var c = chip;
+      cancel();
+      // keep suppress window so the synthetic click doesn't select
+      window._catLpSuppressUntil = Date.now() + 800;
+      if (c) c.blur && c.blur();
+      return;
+    }
+    cancel();
+  }, { passive: false });
+  $('catChips').addEventListener('touchcancel', cancel, { passive: true });
+})();
+['catMenu', 'catMenuBack'].forEach(function (id) {
+  var el = $(id);
+  if (!el) return;
+  el.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
+  el.addEventListener('selectstart', function (ev) { ev.preventDefault(); });
 });
 
 $('eadd').onclick = async function () {

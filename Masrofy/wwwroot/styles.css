@@ -554,6 +554,10 @@ input, select, textarea {
     cursor: pointer;
     transition: .14s;
     user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
 }
 
     .chip:hover {
@@ -576,6 +580,14 @@ input, select, textarea {
         margin-inline-end: 6px;
         vertical-align: 1px
     }
+
+.cat-menu, .cat-menu-back, .cat-menu-item {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+}
 
 /* ===== Lists ===== */
 .item {
