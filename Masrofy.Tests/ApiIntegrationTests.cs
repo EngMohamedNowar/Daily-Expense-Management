@@ -522,13 +522,18 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseSetting("ConnectionStrings:Default", $"Data Source={_dbPath}");
         builder.UseSetting("AllowRegistration", "true");
         builder.UseSetting("EnableHttpsRedirect", "false");
         builder.UseSetting("AuthRateLimitPerMinute", "10000");
         builder.UseSetting("Serilog:MinimumLevel:Default", "Warning");
         builder.UseSetting("Authentication:Google:ClientId", "");
         builder.UseSetting("Authentication:Google:ClientSecret", "");
+        builder.ConfigureServices(services =>
+        {
+            var descriptor = services.SingleOrDefault(d => d.ServiceType == typeof(DbContextOptions<AppDbContext>));
+            if (descriptor != null) services.Remove(descriptor);
+            services.AddDbContext<AppDbContext>(o => o.UseSqlite($"Data Source={_dbPath}"));
+        });
     }
 
     protected override void Dispose(bool disposing)
@@ -570,13 +575,18 @@ public sealed class GoogleFactory : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseSetting("ConnectionStrings:Default", $"Data Source={_dbPath}");
         builder.UseSetting("AllowRegistration", "true");
         builder.UseSetting("EnableHttpsRedirect", "false");
         builder.UseSetting("AuthRateLimitPerMinute", "10000");
         builder.UseSetting("Serilog:MinimumLevel:Default", "Warning");
         builder.UseSetting("Authentication:Google:ClientId", "test-client-id.apps.googleusercontent.com");
         builder.UseSetting("Authentication:Google:ClientSecret", "test-secret");
+        builder.ConfigureServices(services =>
+        {
+            var descriptor = services.SingleOrDefault(d => d.ServiceType == typeof(DbContextOptions<AppDbContext>));
+            if (descriptor != null) services.Remove(descriptor);
+            services.AddDbContext<AppDbContext>(o => o.UseSqlite($"Data Source={_dbPath}"));
+        });
     }
 
     protected override void Dispose(bool disposing)
@@ -617,11 +627,16 @@ public sealed class RateLimitFactory : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseSetting("ConnectionStrings:Default", $"Data Source={_dbPath}");
         builder.UseSetting("AllowRegistration", "true");
         builder.UseSetting("EnableHttpsRedirect", "false");
         builder.UseSetting("AuthRateLimitPerMinute", "2");
         builder.UseSetting("Serilog:MinimumLevel:Default", "Warning");
+        builder.ConfigureServices(services =>
+        {
+            var descriptor = services.SingleOrDefault(d => d.ServiceType == typeof(DbContextOptions<AppDbContext>));
+            if (descriptor != null) services.Remove(descriptor);
+            services.AddDbContext<AppDbContext>(o => o.UseSqlite($"Data Source={_dbPath}"));
+        });
     }
 
     protected override void Dispose(bool disposing)

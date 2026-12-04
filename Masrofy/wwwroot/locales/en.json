@@ -17,7 +17,6 @@
   "login.username": "Username",
   "login.usernamePh": "Your name",
   "login.password": "Password",
-  "login.remember": "Remember me",
   "login.signin": "Sign in",
   "login.create": "Create account",
   "login.noAccount": "Don't have an account? Sign up",
@@ -87,6 +86,7 @@
   "form.cancel": "Cancel",
   "form.edit": "Edit expense",
   "form.saveEdit": "Save changes",
+  "form.save": "Save",
 
   "chart.title": "Last 6 months",
   "chart.hint": "Income ↔ spending",
@@ -132,6 +132,12 @@
   "cats.title": "Where did your money go",
   "cats.over": "Over limit",
   "cats.empty": "No expenses logged this month yet — start above ⚡",
+  "cats.new": "New category",
+  "cats.namePh": "Category name",
+  "cats.remove": "Remove category",
+  "cats.edit": "Edit",
+  "cats.delete": "Delete",
+  "cats.tip": "Long-press or right-click a category for options",
 
   "expenses.title": "This month's expenses",
   "expenses.search": "Search expenses...",

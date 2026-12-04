@@ -7,16 +7,19 @@ namespace Masrofy.Services;
 
 public class BudgetService(AppDbContext db)
 {
+    private static readonly string[] BuiltInCategories =
+        ["طعام", "مواصلات", "فواتير", "صحة", "ترفيه", "ملابس", "تعليم", "أخرى"];
+
     public async Task<MonthDataDto> GetMonthAsync(int uid, string month, CancellationToken ct)
     {
         var from = ParseMonth(month);
         var to = from.AddMonths(1);
         var ids = await MemberIdsAsync(uid, ct);
 
-        var settings = await db.Settings.AsNoTracking().Where(s => ids.Contains(s.UserId)).ToListAsync(ct);
-        var own = settings.FirstOrDefault(s => s.UserId == uid)
+        var own = await db.Settings.FirstOrDefaultAsync(s => s.UserId == uid, ct)
             ?? throw new AppException(401, "err.reauth");
-        var baseIncome = settings.Sum(s => s.Income);
+        var baseIncome = (await db.Settings.AsNoTracking().Where(s => ids.Contains(s.UserId)).ToListAsync(ct))
+            .Sum(s => s.Income);
 
         var usernames = await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id))
             .ToDictionaryAsync(u => u.Id, u => u.Username, ct);
@@ -48,10 +51,22 @@ public class BudgetService(AppDbContext db)
         var members = ids.Count > 1
             ? await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).OrderBy(u => u.Id).Select(u => u.Username).ToListAsync(ct)
             : [];
+        if (!own.CategoriesInitialized)
+        {
+            var existing = await db.CustomCategories.Where(c => c.UserId == uid).Select(c => c.Name).ToListAsync(ct);
+            foreach (var b in BuiltInCategories)
+                if (!existing.Contains(b)) db.CustomCategories.Add(new CustomCategory { UserId = uid, Name = b });
+            own.CategoriesInitialized = true;
+            try { await db.SaveChangesAsync(ct); }
+            catch (DbUpdateException) { db.ChangeTracker.Clear(); }
+        }
+
+        var categories = await db.CustomCategories.AsNoTracking()
+            .Where(c => c.UserId == uid).OrderBy(c => c.Id).Select(c => c.Name).ToListAsync(ct);
 
         return new MonthDataDto(totalIncome, baseIncome, own.SavePct, own.Currency,
             expenses, items.Select(f => new FixedDto(f.Id, f.Name, f.Amount, f.Day, paid.Contains(f.Id), Username(usernames, f.UserId))).ToList(),
-            budgets, incomeEntries, members);
+            budgets, incomeEntries, members, categories);
     }
 
     public async Task<IReadOnlyList<HistoryPointDto>> GetHistoryAsync(int uid, int months, CancellationToken ct)
@@ -170,6 +185,44 @@ public class BudgetService(AppDbContext db)
 
     public Task<int> DeleteIncomeEntryAsync(int uid, int id, CancellationToken ct) =>
         db.IncomeEntries.Where(i => i.Id == id && i.UserId == uid).ExecuteDeleteAsync(ct);
+
+    public async Task AddCategoryAsync(int uid, string? name, CancellationToken ct)
+    {
+        var cat = (name ?? "").Trim();
+        if (cat.Length is 0 or > 40) throw new AppException(400, "err.invalidCat");
+        if (await db.CustomCategories.AnyAsync(c => c.UserId == uid && c.Name == cat, ct))
+            throw new AppException(400, "err.dupCat");
+        if (await db.CustomCategories.CountAsync(c => c.UserId == uid, ct) >= 50)
+            throw new AppException(400, "err.tooManyCats");
+        db.CustomCategories.Add(new CustomCategory { UserId = uid, Name = cat });
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task RenameCategoryAsync(int uid, string? oldName, string? newName, CancellationToken ct)
+    {
+        var oldCat = (oldName ?? "").Trim();
+        var cat = (newName ?? "").Trim();
+        if (oldCat.Length is 0 or > 40 || cat.Length is 0 or > 40) throw new AppException(400, "err.invalidCat");
+        if (oldCat == cat) return;
+        var item = await db.CustomCategories.FirstOrDefaultAsync(c => c.UserId == uid && c.Name == oldCat, ct)
+            ?? throw new AppException(404, "err.invalidCat");
+        if (await db.CustomCategories.AnyAsync(c => c.UserId == uid && c.Name == cat, ct))
+            throw new AppException(400, "err.dupCat");
+        item.Name = cat;
+        await db.SaveChangesAsync(ct);
+        await db.Expenses.Where(e => e.UserId == uid && e.Cat == oldCat)
+            .ExecuteUpdateAsync(s => s.SetProperty(e => e.Cat, cat), ct);
+        await db.CategoryBudgets.Where(b => b.UserId == uid && b.Cat == oldCat)
+            .ExecuteUpdateAsync(s => s.SetProperty(b => b.Cat, cat), ct);
+    }
+
+    public async Task<int> DeleteCategoryAsync(int uid, string? name, CancellationToken ct)
+    {
+        var cat = (name ?? "").Trim();
+        if (cat.Length == 0) return 0;
+        await db.CategoryBudgets.Where(b => b.UserId == uid && b.Cat == cat).ExecuteDeleteAsync(ct);
+        return await db.CustomCategories.Where(c => c.UserId == uid && c.Name == cat).ExecuteDeleteAsync(ct);
+    }
 
     private static void ValidateExpense(ExpenseRequest r)
     {

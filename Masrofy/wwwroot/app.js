@@ -1,8 +1,9 @@
-var CATS = ['طعام', 'مواصلات', 'فواتير', 'صحة', 'ترفيه', 'ملابس', 'تعليم', 'أخرى'];
+var CATS = [];
 var CAT_ICON = { 'طعام': '🍽️', 'مواصلات': '🚌', 'فواتير': '🧾', 'صحة': '💊', 'ترفيه': '🎮', 'ملابس': '👕', 'تعليم': '📚', 'أخرى': '📌' };
 var COL = ['#1d4ed8', '#0ea5e9', '#4338ca', '#38bdf8', '#7c3aed', '#1d4ed8', '#6366f1', '#64748b'];
 var D = { income: 0, baseIncome: 0, savePct: 20, currency: 'جنيه', expenses: [], fixed: [], budgets: [], incomeEntries: [], members: [] };
 var HISTORY = [], timer, editId = null, catSel = 'طعام';
+var editingCat = null, catMenuFor = null, suppressUntil = 0, lpTimer = null, lpStart = null;
 var mode = 'login'; // login | register | forgot | reset | 2fa
 var resetToken = '', googleOn = false, hadSession = false, justVerified = false;
 var twoFactorOn = false, tfaState = 'off', toastTimer;
@@ -102,7 +103,6 @@ function updateLoginTexts() {
   $('lemailField').hidden = !(m === 'register' || m === 'forgot');
   $('lp2Field').hidden = m !== 'reset';
   $('l2faField').hidden = m !== '2fa';
-  $('lrememberField').hidden = !(m === 'login' || m === 'register');
   $('lforgotRow').hidden = m !== 'login';
   $('oauthBox').hidden = !(googleOn && m === 'login');
   $('lp').autocomplete = (m === 'register' || m === 'reset') ? 'new-password' : 'current-password';
@@ -174,6 +174,7 @@ function put(p, body) { return api(p, { method: 'PUT', body: JSON.stringify(body
 async function load() {
   D = await api('/data?month=' + M());
   hadSession = true;
+  syncCats();
   api('/me').then(function (me) {
     $('pwSec').hidden = !!me.external;
     $('userName').textContent = me.username || '';
@@ -233,7 +234,7 @@ function render() {
   $('hSaved').textContent = fmt(projected);
   $('hBar').style.width = usedPct + '%';
   $('hBarL').textContent = t('hero.pctSpent', usedPct);
-  $('hDay').textContent = left > 0 ? t('hero.daysLeft', left, money(Math.max(daily, 0))) : t('hero.monthOver');
+  $('hDay').textContent = left > 0 ? t('hero.daysLeft', [left, money(Math.max(daily, 0))]) : t('hero.monthOver');
   $('hSaved').className = projected < target ? 'neg' : '';
 
   /* stats */
@@ -390,11 +391,103 @@ function renderFamily(f) {
 }
 
 function renderChips() {
-  $('catChips').innerHTML = CATS.map(function (c) {
+  var html = CATS.map(function (c) {
     return '<button type="button" class="chip' + (c === catSel ? ' on' : '') + '" data-chip="' + esc(c) + '" role="option" aria-selected="' + (c === catSel) + '">' +
       '<span class="dot" style="background:' + catColor(c) + '"></span>' + esc(tCat(c)) + '</button>';
   }).join('');
+  html += '<button type="button" class="chip chip-add" id="catAdd" aria-label="' + esc(t('cats.new')) + '" title="' + esc(t('cats.new')) + '">＋</button>';
+  $('catChips').innerHTML = html;
   $('ecat').value = catSel;
+}
+
+function syncCats() {
+  CATS = (D.categories || []).slice();
+  if (CATS.indexOf(catSel) < 0) catSel = CATS[0] || '';
+  renderChips();
+}
+
+/* Options menu: long-press on touch, right-click on desktop */
+function openCatMenu(name, x, y) {
+  if (!name) return;
+  catMenuFor = name;
+  var m = $('catMenu'), back = $('catMenuBack');
+  m.hidden = false; back.hidden = false;
+  m.style.left = '0px'; m.style.top = '0px';
+  var r = m.getBoundingClientRect();
+  var pad = 8;
+  var bottomReserve = window.innerWidth <= 600 ? 84 : pad;
+  var left = Math.min(Math.max(x - r.width / 2, pad), window.innerWidth - r.width - pad);
+  var top = y + 10;
+  if (top + r.height > window.innerHeight - bottomReserve) top = y - r.height - 24;
+  if (top < pad) top = pad;
+  m.style.left = Math.max(left, pad) + 'px';
+  m.style.top = top + 'px';
+}
+function closeCatMenu() {
+  if (!catMenuFor) return;
+  catMenuFor = null;
+  $('catMenu').hidden = true;
+  $('catMenuBack').hidden = true;
+}
+
+function openCatAdd() {
+  editingCat = null;
+  $('catAddRow').hidden = false;
+  $('catErr').textContent = '';
+  $('catNew').value = '';
+  $('catAddSave').textContent = t('form.add');
+  $('catNew').focus();
+}
+function closeCatAdd() {
+  $('catAddRow').hidden = true;
+  $('catErr').textContent = '';
+  editingCat = null;
+  $('catAddSave').textContent = t('form.add');
+}
+function startEditCat(name) {
+  closeCatMenu();
+  editingCat = name;
+  $('catAddRow').hidden = false;
+  $('catErr').textContent = '';
+  var inp = $('catNew');
+  inp.value = name;
+  $('catAddSave').textContent = t('form.save');
+  inp.focus();
+  inp.select();
+}
+async function saveCat() {
+  var name = ($('catNew').value || '').trim();
+  if (!name) { $('catNew').focus(); return }
+  var old = editingCat;
+  if (name !== old && CATS.indexOf(name) >= 0) { $('catErr').textContent = t('err.dupCat'); return }
+  try {
+    if (old) {
+      if (name !== old) {
+        await put('/categories', { name: old, newName: name });
+        var i = CATS.indexOf(old);
+        if (i >= 0) CATS[i] = name;
+        if (catSel === old) catSel = name;
+      }
+      closeCatAdd();
+      renderChips();
+      await load();
+    } else {
+      await post('/categories', { name: name });
+      CATS.push(name); catSel = name;
+      closeCatAdd();
+      renderChips();
+    }
+  } catch (e) { $('catErr').textContent = e.message || t('api.error') }
+}
+async function removeCat(name) {
+  try {
+    await api('/categories?name=' + encodeURIComponent(name), { method: 'DELETE' });
+    var i = CATS.indexOf(name);
+    if (i >= 0) CATS.splice(i, 1);
+    if (catSel === name) catSel = CATS[0] || '';
+    renderChips();
+    await load();
+  } catch (e) { $('catErr').textContent = e.message || t('api.error') }
 }
 
 function cancelEdit() {
@@ -402,7 +495,7 @@ function cancelEdit() {
   $('expFormTitle').textContent = t('form.addExpense');
   $('eadd').textContent = t('form.add');
   $('ecancel').hidden = true;
-  catSel = 'طعام'; renderChips();
+  catSel = CATS[0] || ''; renderChips();
 }
 
 /* ---------- events ---------- */
@@ -417,83 +510,66 @@ $('currency').onchange = function () { D.currency = this.value; render(); saveSe
 $('q').oninput = renderExpenses;
 
 $('catChips').addEventListener('click', function (ev) {
+  if (Date.now() < suppressUntil) return;
+  if (ev.target.closest('#catAdd')) { openCatAdd(); return }
   var t2 = ev.target.closest('[data-chip]');
   if (!t2) return;
-  if (Date.now() < (window._catLpSuppressUntil || 0)) return;
   catSel = t2.dataset.chip;
   renderChips();
 });
 
-function _catChipFromEvent(ev) { return ev.target.closest('[data-chip]'); }
-function _clearCatSelection() { var s = window.getSelection && window.getSelection(); if (s) s.removeAllRanges(); }
-function _openCatMenu(name, x, y) {
-  if (typeof openCatMenu === 'function') { openCatMenu(name, x, y); return; }
-  var m = $('catMenu');
-  if (!m) return;
-  window.catMenuFor = name;
-  m.hidden = false;
-  var back = $('catMenuBack'); if (back) back.hidden = false;
-  m.style.left = x + 'px'; m.style.top = y + 'px';
-}
+/* Long-press (touch) opens the options menu; right-click does the same */
+function cancelLongPress() { clearTimeout(lpTimer); lpTimer = null; lpStart = null }
+$('catChips').addEventListener('pointerdown', function (ev) {
+  if (ev.button !== undefined && ev.button !== 0) return;
+  var chip = ev.target.closest('[data-chip]');
+  if (!chip) return;
+  cancelLongPress();
+  lpStart = { x: ev.clientX, y: ev.clientY };
+  lpTimer = setTimeout(function () {
+    lpTimer = null;
+    suppressUntil = Date.now() + 800;
+    var r = chip.getBoundingClientRect();
+    openCatMenu(chip.dataset.chip, r.left + r.width / 2, r.bottom);
+    try { if (navigator.vibrate) navigator.vibrate(12) } catch (e) {}
+  }, 500);
+});
+$('catChips').addEventListener('pointermove', function (ev) {
+  if (!lpTimer || !lpStart) return;
+  if (Math.abs(ev.clientX - lpStart.x) > 10 || Math.abs(ev.clientY - lpStart.y) > 10) cancelLongPress();
+});
+['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) {
+  $('catChips').addEventListener(n, cancelLongPress);
+});
+window.addEventListener('scroll', function () { cancelLongPress(); closeCatMenu() }, { passive: true });
+
 $('catChips').addEventListener('contextmenu', function (ev) {
-  var chip = _catChipFromEvent(ev);
+  var chip = ev.target.closest('[data-chip]');
   if (!chip) return;
   ev.preventDefault();
-  _clearCatSelection();
-  var r = chip.getBoundingClientRect();
-  _openCatMenu(chip.dataset.chip, ev.clientX || (r.left + r.width / 2), ev.clientY || r.bottom);
+  cancelLongPress();
+  openCatMenu(chip.dataset.chip, ev.clientX, ev.clientY);
 });
-$('catChips').addEventListener('selectstart', function (ev) {
-  if (_catChipFromEvent(ev)) ev.preventDefault();
+
+$('catMenu').addEventListener('click', function (ev) {
+  var btn = ev.target.closest('[data-catact]');
+  if (!btn || !catMenuFor) return;
+  var act = btn.dataset.catact, name = catMenuFor;
+  closeCatMenu();
+  if (act === 'edit') startEditCat(name);
+  else if (act === 'delete') removeCat(name);
 });
-(function () {
-  var timer = null, start = null, chip = null, longFired = false;
-  function cancel() { clearTimeout(timer); timer = null; start = null; chip = null; longFired = false; }
-  $('catChips').addEventListener('touchstart', function (ev) {
-    var c = _catChipFromEvent(ev);
-    if (!c || ev.touches.length !== 1) return;
-    cancel();
-    chip = c;
-    start = { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
-    timer = setTimeout(function () {
-      timer = null;
-      longFired = true;
-      window._catLpSuppressUntil = Date.now() + 800;
-      _clearCatSelection();
-      var r = chip.getBoundingClientRect();
-      _openCatMenu(chip.dataset.chip, r.left + r.width / 2, r.bottom);
-      try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
-    }, 500);
-  }, { passive: true });
-  $('catChips').addEventListener('touchmove', function (ev) {
-    if (!timer || !start) return;
-    var t = ev.touches[0];
-    if (!t) return;
-    if (Math.abs(t.clientX - start.x) > 10 || Math.abs(t.clientY - start.y) > 10) cancel();
-  }, { passive: true });
-  $('catChips').addEventListener('touchend', function (ev) {
-    if (longFired) {
-      ev.preventDefault();
-      _clearCatSelection();
-      var c = chip;
-      cancel();
-      // keep suppress window so the synthetic click doesn't select
-      window._catLpSuppressUntil = Date.now() + 800;
-      if (c) c.blur && c.blur();
-      return;
-    }
-    cancel();
-  }, { passive: false });
-  $('catChips').addEventListener('touchcancel', cancel, { passive: true });
-})();
-['catMenu', 'catMenuBack'].forEach(function (id) {
-  var el = $(id);
-  if (!el) return;
-  el.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
-  el.addEventListener('selectstart', function (ev) { ev.preventDefault(); });
+$('catMenuBack').addEventListener('click', closeCatMenu);
+document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') closeCatMenu() });
+$('catAddSave').onclick = saveCat;
+$('catAddCancel').onclick = closeCatAdd;
+$('catNew').addEventListener('keydown', function (ev) {
+  if (ev.key === 'Enter') { ev.preventDefault(); saveCat() }
+  else if (ev.key === 'Escape') closeCatAdd();
 });
 
 $('eadd').onclick = async function () {
+  if (!$('ecat').value) { openCatAdd(); return }
   var a = +$('eamt').value;
   if (!(a > 0)) { $('eamt').focus(); $('eamt').style.borderColor = 'var(--bad)'; setTimeout(function(){ $('eamt').style.borderColor = '' }, 900); return }
   var body = { amount: a, cat: $('ecat').value, date: $('edate').value || today(), note: $('enote').value };
@@ -698,7 +774,7 @@ $('lbtn').onclick = async function () {
       showLerr(rv.status === 429 ? t('login.rateLimit') : (jv && jv.title) || t('login.genericError'));
       return;
     }
-    var body = { username: $('lu').value, password: $('lp').value, rememberMe: $('lremember').checked };
+    var body = { username: $('lu').value, password: $('lp').value };
     if (m === 'register') body.email = $('lemail').value;
     var r = await fetch(m === 'register' ? '/api/register' : '/api/login', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -750,7 +826,7 @@ function fetchGoogleStatus() {
 }
 $('gmailLink').onclick = function () {
   if (!googleOn) { $('gmailMsg').className = 'err'; $('gmailMsg').textContent = t('err.googleNotConfigured'); return }
-  location.href = '/auth/google/login?link=1&returnUrl=' + encodeURIComponent(location.pathname);
+  location.href = '/auth/google/login?link=true&returnUrl=' + encodeURIComponent(location.pathname);
 };
 function checkLoginError() {
   var p = new URLSearchParams(location.search);

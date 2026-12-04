@@ -5,7 +5,7 @@ public class AppException(int status, string message) : Exception(message)
     public int Status => status;
 }
 
-public record Credentials(string? Username, string? Password, string? Email, bool RememberMe = true);
+public record Credentials(string? Username, string? Password, string? Email);
 public record CodeRequest(string? Code);
 public record ResetRequest(string? Token, string? Password);
 public record ForgotRequest(string? Email);
@@ -16,6 +16,8 @@ public record ExpenseRequest(decimal Amount, string Cat, DateOnly Date, string? 
 public record FixedRequest(string Name, decimal Amount, int Day);
 public record CategoryBudgetRequest(string Cat, decimal Limit);
 public record IncomeEntryRequest(decimal Amount, DateOnly Date, string? Note);
+public record CategoryRequest(string? Name);
+public record CategoryRenameRequest(string? Name, string? NewName);
 public record PasswordChangeRequest(string? OldPassword, string? NewPassword);
 public record FamilyCreateRequest(string? Name);
 public record FamilyJoinRequest(string? Code);
@@ -36,4 +38,5 @@ public record MonthDataDto(
     IReadOnlyList<FixedDto> Fixed,
     IReadOnlyList<CategoryBudgetDto> Budgets,
     IReadOnlyList<IncomeEntryDto> IncomeEntries,
-    IReadOnlyList<string> Members);
+    IReadOnlyList<string> Members,
+    IReadOnlyList<string> Categories);

@@ -24,8 +24,9 @@ Directory.CreateDirectory(keysDir);
 builder.Services.AddDataProtection()
     .PersistKeysToFileSystem(new DirectoryInfo(keysDir))
     .SetApplicationName("Masrofy");
-builder.Services.AddDbContext<AppDbContext>(o =>
-    o.UseSqlite(builder.Configuration.GetConnectionString("Default") ?? "Data Source=data/masrofy.db"));
+var connectionString = builder.Configuration.GetConnectionString("Default")
+    ?? throw new InvalidOperationException("Connection string 'Default' is not configured.");
+builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlServer(connectionString));
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<BudgetService>();
 builder.Services.AddScoped<EmailService>();
@@ -89,7 +90,12 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    if (db.Database.GetPendingMigrations().Any())
+    if (!db.Database.IsSqlServer())
+    {
+        // Non-SQL Server providers (the test suite uses SQLite) build the schema from the model.
+        db.Database.EnsureCreated();
+    }
+    else if (db.Database.GetPendingMigrations().Any())
     {
         if (!db.Database.GetAppliedMigrations().Any())
         {
@@ -99,13 +105,9 @@ using (var scope = app.Services.CreateScope())
             catch { hasData = false; }
             if (hasData)
                 throw new InvalidOperationException(
-                    "قاعدة بيانات قديمة بدون سجل ترحيلات. امسح data/masrofy.db وأعد التشغيل (خذ نسخة احتياطية أولاً).");
+                    "قاعدة بيانات قديمة بدون سجل ترحيلات. تأكد من حالة قاعدة البيانات وسجل الترحيلات قبل إعادة التشغيل (خذ نسخة احتياطية أولاً).");
         }
         db.Database.Migrate();
-    }
-    else
-    {
-        db.Database.EnsureCreated();
     }
 }
 

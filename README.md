@@ -35,7 +35,7 @@ A full-stack personal & family expense tracker: monthly income, expenses, saving
 
 | Layer | Choice |
 |---|---|
-| Backend | ASP.NET Core 8 (minimal APIs), EF Core 8 + SQLite |
+| Backend | ASP.NET Core 8 (minimal APIs), EF Core 8 + SQL Server |
 | Auth | Cookie sessions (`masrofy.auth`), Google OAuth 2.0, TOTP 2FA, e-mail verification |
 | Frontend | Vanilla JS + CSS single-page app, no framework, no build step |
 | i18n | `ar.json` / `en.json` (231 keys each), RTL/LTR switch |
@@ -79,7 +79,7 @@ Everything runs as one process: the same host serves the API, the SPA, the PWA s
 ## Tech stack
 
 - **.NET 8** / ASP.NET Core — minimal API endpoints in `Masrofy/Endpoints/ApiEndpoints.cs`
-- **EF Core 8 + SQLite** — file database at `Masrofy/data/masrofy.db`
+- **EF Core 8 + SQL Server** - database configured via `ConnectionStrings:Default`
 - **Google authentication** middleware (`AddGoogle`) — enabled only when ClientId/ClientSecret are set
 - **QRCoder** — renders the 2FA enrollment QR as a PNG, generated server-side
 - **Serilog** — console sink, warnings for security-relevant events (e-mail links in dev mode)
@@ -103,7 +103,7 @@ dotnet restore Masrofy.sln
 dotnet run --project Masrofy
 ```
 
-Open the printed URL (e.g. `http://localhost:5000`). The SQLite database and schema are created automatically on first run.
+Open the printed URL (e.g. `http://localhost:5000`). The database schema is created/migrated automatically on first run.
 
 ### Run tests
 
@@ -129,7 +129,7 @@ All keys live in `Masrofy/appsettings.json` and can be overridden with environme
 
 | Key | Default | Purpose |
 |---|---|---|
-| `ConnectionStrings:Default` | `Data Source=data/masrofy.db` | SQLite path (keep it on a volume) |
+| `ConnectionStrings:Default` | `Server=...; Database=...; User Id=...; Password=...` | SQL Server connection string |
 | `AllowRegistration` | `true` | Set `false` to close open sign-ups (Google may still create accounts) |
 | `EnableHttpsRedirect` | `false` | Turn on behind a TLS-terminating reverse proxy |
 | `AuthRateLimitPerMinute` | `8` | Fixed-window attempts/min per IP for login & other auth endpoints |
@@ -319,9 +319,9 @@ Base URL = site root. All responses are JSON unless noted. Errors use ProblemDet
 
 ## Database & migrations
 
-- SQLite file: `Masrofy/data/masrofy.db` (git-ignored; Docker volume in containers).
-- **Tables:** `Users` (incl. `EmailVerified`, `AuthStamp`, `TwoFactorSecret/Enabled`), `EmailTokens` (hashed verify/reset tokens), `Families`, `Settings`, `Expenses`, `FixedItems`, `FixedPayments`, `CategoryBudgets`, `IncomeEntries`.
-- **Migrations:** EF Core migrations in `Masrofy/Migrations/` (`InitialCreate`, `AddGoogleLogin`, `AddAuthSecurity`) are **applied automatically at startup**. A legacy database that contains data but no migration history makes startup fail with a clear Arabic message instead of silently corrupting data — back up and recreate in that case.
+- SQL Server database configured via `ConnectionStrings:Default` (use a persistent/managed database in production).
+- **Tables:** `Users` (incl. `EmailVerified`, `AuthStamp`, `TwoFactorSecret/Enabled`), `EmailTokens` (hashed verify/reset tokens), `Families`, `Settings`, `Expenses`, `FixedItems`, `FixedPayments`, `CategoryBudgets`, `IncomeEntries`, `CustomCategories`.
+- **Migrations:** EF Core migrations in `Masrofy/Migrations/` are **applied automatically at startup**. The SQL Server baseline (`InitialCreate`) matches the existing production schema; an already-provisioned database is baselined by recording that migration in `__EFMigrationsHistory`. A legacy database that contains data but no migration history makes startup fail with a clear Arabic message instead of silently corrupting data — back up and recreate in that case.
 - Create/modify schema with `dotnet ef` (tool manifest in `dotnet-tools.json`):
 
 ```bash
@@ -390,7 +390,7 @@ ASPNETCORE_URLS=http://+:8080 dotnet publish/Masrofy.dll
 1. Terminate TLS, set `EnableHttpsRedirect = true`.
 2. Forward `X-Forwarded-Proto` / `X-Forwarded-For` (rate limiting is per-IP).
 3. Point `Smtp:From` and the Google redirect URI at the public domain.
-4. Keep `ConnectionStrings:Default` on a persistent volume and back up `masrofy.db`.
+4. Configure `ConnectionStrings:Default` for your SQL Server instance and ensure regular database backups.
 
 **Environment variables** (12-factor style): `ConnectionStrings__Default`, `AllowRegistration`, `AuthRateLimitPerMinute`, `Authentication__Google__ClientId`, `Authentication__Google__ClientSecret`, `Smtp__Host`, `Smtp__User`, `Smtp__Password`, `Smtp__From`, `EnableHttpsRedirect`.
 

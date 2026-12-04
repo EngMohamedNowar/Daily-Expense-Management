@@ -1,282 +1,317 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1d4ed8">
-<meta name="description" content="مصاريفي — تتبع المصاريف والميزانية الشهرية ببساطة">
-<title>مصاريفي</title>
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/icon.svg">
-<link rel="stylesheet" href="/styles.css">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#1d4ed8">
+    <meta name="description" content="مصاريفي — تتبع المصاريف والميزانية الشهرية ببساطة">
+    <title>مصاريفي</title>
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icon.svg">
+    <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
 
-<!-- Login -->
-<div id="login" hidden>
-  <div class="card">
-    <div class="logo-big">💰</div>
-    <h1 data-i18n="app.title">مصاريفي</h1>
-    <h2 id="ltitle">أهلاً بيك تاني 👋</h2>
-    <div class="field" id="luField"><label for="lu" data-i18n="login.username">اسم المستخدم</label><input id="lu" autocomplete="username" data-i18n-ph="login.usernamePh" placeholder="اسمك" required></div>
-    <div class="field" id="lemailField" hidden><label for="lemail" data-i18n="login.email">الإيميل (اختياري)</label><input id="lemail" type="email" data-i18n-ph="login.emailPh" placeholder="you@example.com" autocomplete="email"></div>
-    <div class="field" id="lpField"><label for="lp" id="lpLabel">كلمة المرور</label><input id="lp" type="password" autocomplete="current-password" placeholder="••••••••" minlength="8"></div>
-    <div class="field" id="lp2Field" hidden><label for="lp2" data-i18n="settings.pw.confirm">تأكيد</label><input id="lp2" type="password" autocomplete="new-password" placeholder="••••••••" minlength="8"></div>
-    <div class="field" id="l2faField" hidden><label for="l2fa" data-i18n="login.2faTitle">كود التحقق</label><input id="l2fa" inputmode="numeric" autocomplete="one-time-code" data-i18n-ph="settings.sec.codePh" placeholder="123456"></div>
-    <div class="field remember-row" id="lrememberField"><label for="lremember" class="remember-label"><input type="checkbox" id="lremember" checked> <span data-i18n="login.remember">تذكرني</span></label></div>
-    <div id="lerr" role="alert" aria-live="polite"></div>
-    <button id="lbtn" class="btn block">دخول</button>
-    <div id="oauthBox" hidden>
-      <div class="or"><span data-i18n="login.or">أو</span></div>
-      <button id="gbtn" class="btn google block" type="button">
-        <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true" focusable="false"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
-        <span data-i18n="login.google">المتابعة بحساب Google</span>
-      </button>
+    <!-- Login -->
+    <div id="login" hidden>
+        <div class="card">
+            <div class="logo-big">💰</div>
+            <h1 data-i18n="app.title">مصاريفي</h1>
+            <h2 id="ltitle">أهلاً بيك تاني 👋</h2>
+            <div class="field" id="luField"><label for="lu" data-i18n="login.username">اسم المستخدم</label><input id="lu" autocomplete="username" data-i18n-ph="login.usernamePh" placeholder="اسمك" required></div>
+            <div class="field" id="lemailField" hidden><label for="lemail" data-i18n="login.email">الإيميل (اختياري)</label><input id="lemail" type="email" data-i18n-ph="login.emailPh" placeholder="you@example.com" autocomplete="email"></div>
+            <div class="field" id="lpField"><label for="lp" id="lpLabel">كلمة المرور</label><input id="lp" type="password" autocomplete="current-password" placeholder="••••••••" minlength="8"></div>
+            <div class="field" id="lp2Field" hidden><label for="lp2" data-i18n="settings.pw.confirm">تأكيد</label><input id="lp2" type="password" autocomplete="new-password" placeholder="••••••••" minlength="8"></div>
+            <div class="field" id="l2faField" hidden><label for="l2fa" data-i18n="login.2faTitle">كود التحقق</label><input id="l2fa" inputmode="numeric" autocomplete="one-time-code" data-i18n-ph="settings.sec.codePh" placeholder="123456"></div>
+            <div id="lerr" role="alert" aria-live="polite"></div>
+            <button id="lbtn" class="btn block">دخول</button>
+            <div id="oauthBox" hidden>
+                <div class="or"><span data-i18n="login.or">أو</span></div>
+                <button id="gbtn" class="btn google block" type="button">
+                    <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true" focusable="false"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" /><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" /><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" /><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" /></svg>
+                    <span data-i18n="login.google">المتابعة بحساب Google</span>
+                </button>
+            </div>
+            <p class="switch" id="lforgotRow"><a href="#" id="lforgot" data-i18n="login.forgot">نسيت كلمة المرور؟</a></p>
+            <p class="switch"><a href="#" id="lswitch">معندكش حساب؟ سجّل حساب جديد</a></p>
+            <button type="button" class="lang-toggle login-lang langToggle" data-i18n-aria="lang.switch" aria-label="تغيير اللغة">EN</button>
+        </div>
     </div>
-    <p class="switch" id="lforgotRow"><a href="#" id="lforgot" data-i18n="login.forgot">نسيت كلمة المرور؟</a></p>
-    <p class="switch"><a href="#" id="lswitch">معندكش حساب؟ سجّل حساب جديد</a></p>
-    <button type="button" class="lang-toggle login-lang langToggle" data-i18n-aria="lang.switch" aria-label="تغيير اللغة">EN</button>
-  </div>
-</div>
 
-<!-- Email verification wall -->
-<div id="verify" hidden>
-  <div class="card">
-    <div class="logo-big">✉️</div>
-    <h1 data-i18n="verify.title">أكّد إيميلك</h1>
-    <p class="verify-body" data-i18n="verify.body">ابعتنا رابط التأكيد على إيميلك — تحقق من الوارد أو السبام.</p>
-    <p class="ok-msg" id="verifyMsg" role="status"></p>
-    <div class="form-actions">
-      <button id="verifyResend" class="btn" type="button" data-i18n="verify.resend">إعادة إرسال رابط التأكيد</button>
-      <button id="verifyLogout" class="btn ghost" type="button" data-i18n="verify.logout">تسجيل الخروج</button>
+    <!-- Email verification wall -->
+    <div id="verify" hidden>
+        <div class="card">
+            <div class="logo-big">✉️</div>
+            <h1 data-i18n="verify.title">أكّد إيميلك</h1>
+            <p class="verify-body" data-i18n="verify.body">ابعتنا رابط التأكيد على إيميلك — تحقق من الوارد أو السبام.</p>
+            <p class="ok-msg" id="verifyMsg" role="status"></p>
+            <div class="form-actions">
+                <button id="verifyResend" class="btn" type="button" data-i18n="verify.resend">إعادة إرسال رابط التأكيد</button>
+                <button id="verifyLogout" class="btn ghost" type="button" data-i18n="verify.logout">تسجيل الخروج</button>
+            </div>
+            <button type="button" class="lang-toggle login-lang langToggle" data-i18n-aria="lang.switch" aria-label="تغيير اللغة">EN</button>
+        </div>
     </div>
-    <button type="button" class="lang-toggle login-lang langToggle" data-i18n-aria="lang.switch" aria-label="تغيير اللغة">EN</button>
-  </div>
-</div>
 
-<div id="toast" role="status" hidden></div>
+    <div id="toast" role="status" hidden></div>
 
-<main class="wrap" id="main">
-
-<!-- Header -->
-<header class="top">
-  <div class="brand">
-    <div class="logo" aria-hidden="true">💰</div>
-    <div>
-      <h1 data-i18n="app.title">مصاريفي</h1>
-      <small id="greeting" data-i18n="header.greeting">لوحة الشهر</small>
+    <div id="catMenuBack" class="cat-menu-back" hidden></div>
+    <div id="catMenu" class="cat-menu" role="menu" hidden>
+        <button type="button" class="cat-menu-item" data-catact="edit" role="menuitem"><span class="mi-ico" aria-hidden="true">✏️</span><span data-i18n="cats.edit">تعديل</span></button>
+        <button type="button" class="cat-menu-item danger" data-catact="delete" role="menuitem"><span class="mi-ico" aria-hidden="true">🗑️</span><span data-i18n="cats.delete">حذف</span></button>
     </div>
-  </div>
-  <div class="actions">
-    <span id="userName" class="user-pill" hidden></span>
-    <button class="icon-btn lang-toggle langToggle" data-i18n-aria="lang.switch" aria-label="تغيير اللغة" title="تغيير اللغة">EN</button>
-    <div class="month-pill">
-      <label for="month">📅</label>
-      <input type="month" id="month" data-i18n-aria="header.monthAria" aria-label="اختيار الشهر">
-    </div>
-    <button class="icon-btn" id="logout" data-i18n-title="header.logoutTitle" data-i18n-aria="header.logout" title="خروج" aria-label="تسجيل الخروج">⎋</button>
-  </div>
-</header>
 
-<!-- Hero summary -->
-<section class="hero" id="hero" data-i18n-aria="hero.aria" aria-label="ملخص الشهر">
-  <p class="h-label" id="heroLabel">المتاح للصرف</p>
-  <p class="h-main" id="heroMain">—<span id="heroCur"></span></p>
-  <div class="h-row">
-    <div class="h-cell"><small data-i18n="hero.spent">المصروف</small><b id="hSpent">—</b></div>
-    <div class="h-cell"><small data-i18n="hero.expected">التوفير المتوقع</small><b id="hSaved">—</b></div>
-  </div>
-  <div class="progress" aria-hidden="true"><i id="hBar" style="width:0%"></i></div>
-  <div class="p-label"><span id="hBarL">0% من الدخل</span><span id="hDay"></span></div>
-</section>
+    <main class="wrap" id="main">
 
-<!-- Tip -->
-<div class="tip" id="tip" role="status"><span class="t-ico">💡</span><span id="tipText"></span></div>
+        <!-- Header -->
+        <header class="top">
+            <div class="brand">
+                <div class="logo" aria-hidden="true">💰</div>
+                <div>
+                    <h1 data-i18n="app.title">مصاريفي</h1>
+                    <div class="greet-row">
+                        <small id="greeting" data-i18n="header.greeting">لوحة الشهر</small>
+                        <span id="userName" class="user-pill" hidden></span>
+                    </div>
+                </div>
+            </div>
+            <div class="actions">
+                <button class="icon-btn lang-toggle langToggle" data-i18n-aria="lang.switch" aria-label="تغيير اللغة" title="تغيير اللغة">EN</button>
+                <div class="month-pill">
+                    <label for="month">📅</label>
+                    <input type="month" id="month" data-i18n-aria="header.monthAria" aria-label="اختيار الشهر">
+                </div>
+                <button class="icon-btn" id="logout" data-i18n-title="header.logoutTitle" data-i18n-aria="header.logout" title="خروج" aria-label="تسجيل الخروج">⎋</button>
+            </div>
+        </header>
 
-<!-- Stats -->
-<div class="grid" id="stats" aria-live="polite"></div>
+        <!-- Hero summary -->
+        <section class="hero" id="hero" data-i18n-aria="hero.aria" aria-label="ملخص الشهر">
+            <p class="h-label" id="heroLabel">المتاح للصرف</p>
+            <p class="h-main" id="heroMain">—<span id="heroCur"></span></p>
+            <div class="h-row">
+                <div class="h-cell"><small data-i18n="hero.spent">المصروف</small><b id="hSpent">—</b></div>
+                <div class="h-cell"><small data-i18n="hero.expected">التوفير المتوقع</small><b id="hSaved">—</b></div>
+            </div>
+            <div class="progress" aria-hidden="true"><i id="hBar" style="width:0%"></i></div>
+            <div class="p-label"><span id="hBarL">0% من الدخل</span><span id="hDay"></span></div>
+        </section>
 
-<!-- Quick add expense -->
-<section class="card" id="add">
-  <h2><span id="expFormTitle">تسجيل مصروف</span><span class="hint" data-i18n="form.quick">سريع ⚡</span></h2>
-  <div class="chips" id="catChips" role="listbox" data-i18n-aria="cats.aria" aria-label="نوع المصروف"></div>
-  <input type="hidden" id="ecat" value="طعام">
-  <div class="row" style="margin-top:12px">
-    <div class="field"><label for="eamt" data-i18n="form.amount">المبلغ</label><input type="number" id="eamt" min="0" inputmode="decimal" placeholder="0" required></div>
-    <div class="field"><label for="edate" data-i18n="form.date">التاريخ</label><input type="date" id="edate"></div>
-    <div class="field"><label for="enote" data-i18n="form.note">ملاحظة</label><input id="enote" data-i18n-ph="form.optional" placeholder="اختياري" maxlength="200"></div>
-  </div>
-  <div class="form-actions">
-    <button id="eadd" class="btn">إضافة مصروف</button>
-    <button id="ecancel" class="btn ghost" data-i18n="form.cancel" hidden>إلغاء</button>
-  </div>
-</section>
+        <!-- Tip -->
+        <div class="tip" id="tip" role="status"><span class="t-ico">💡</span><span id="tipText"></span></div>
 
-<!-- Chart -->
-<section class="card">
-  <h2><span data-i18n="chart.title">آخر ٦ شهور</span><span class="hint" data-i18n="chart.hint">دخل ↔ مصروف</span></h2>
-  <div class="chart" id="chart" role="img" data-i18n-aria="chart.aria" aria-label="رسم بياني للمصاريف الشهرية"></div>
-  <div class="legend">
-    <span><i style="background:var(--bd2)"></i><span data-i18n="chart.income">الدخل</span></span>
-    <span><i style="background:var(--ac)"></i><span data-i18n="chart.spent">المصروف</span></span>
-    <span><i style="background:var(--bad)"></i><span data-i18n="chart.over">تجاوز</span></span>
-  </div>
-</section>
+        <!-- Stats -->
+        <div class="grid" id="stats" aria-live="polite"></div>
 
-<!-- Budgets -->
-<section class="card">
-  <h2><span data-i18n="budgets.title">حدود التصنيفات</span><span class="hint" data-i18n="budgets.hint">تنبيه عند التجاوز</span></h2>
-  <div class="budget-grid" id="budgetRows"></div>
-  <div class="form-actions">
-    <button id="bSave" class="btn soft" data-i18n="budgets.save">حفظ الحدود</button>
-    <button id="bClear" class="btn ghost" data-i18n="budgets.clear">مسح الكل</button>
-  </div>
-  <p class="ok-msg" id="bMsg" role="status"></p>
-</section>
+        <!-- Quick add expense -->
+        <section class="card" id="add">
+            <h2><span id="expFormTitle">تسجيل مصروف</span><span class="hint" data-i18n="form.quick">سريع ⚡</span></h2>
+            <div class="chips" id="catChips" role="listbox" data-i18n-aria="cats.aria" aria-label="نوع المصروف"></div>
+            <p class="cat-hint" data-i18n="cats.tip">اضغط مطوّلاً أو كليك يمين على التصنيف للخيارات</p>
+            <div class="cat-add-row" id="catAddRow" hidden>
+                <input id="catNew" maxlength="40" data-i18n-ph="cats.namePh" data-i18n-aria="cats.namePh" placeholder="اسم التصنيف" aria-label="اسم التصنيف">
+                <button id="catAddSave" class="btn soft sm" type="button" data-i18n="form.add">إضافة</button>
+                <button id="catAddCancel" class="btn ghost sm" type="button" data-i18n="form.cancel">إلغاء</button>
+            </div>
+            <p class="err" id="catErr" role="status"></p>
+            <input type="hidden" id="ecat" value="طعام">
+            <div class="row" style="margin-top:12px">
+                <div class="field"><label for="eamt" data-i18n="form.amount">المبلغ</label><input type="number" id="eamt" min="0" inputmode="decimal" placeholder="0" required></div>
+                <div class="field"><label for="edate" data-i18n="form.date">التاريخ</label><input type="date" id="edate"></div>
+                <div class="field"><label for="enote" data-i18n="form.note">ملاحظة</label><input id="enote" data-i18n-ph="form.optional" placeholder="اختياري" maxlength="200"></div>
+            </div>
+            <div class="form-actions">
+                <button id="eadd" class="btn">إضافة مصروف</button>
+                <button id="ecancel" class="btn ghost" data-i18n="form.cancel" hidden>إلغاء</button>
+            </div>
+        </section>
 
-<!-- Fixed -->
-<section class="card">
-  <h2><span data-i18n="fixed.title">التزامات ثابتة</span><span class="hint" data-i18n="fixed.hint">إيجار · أقساط · اشتراكات</span></h2>
-  <div class="row">
-    <div class="field"><label for="fname" data-i18n="fixed.name">الاسم</label><input id="fname" data-i18n-ph="fixed.namePh" placeholder="مثال: إيجار"></div>
-    <div class="field"><label for="famt" data-i18n="fixed.amount">المبلغ</label><input type="number" id="famt" min="0" inputmode="decimal" placeholder="0"></div>
-    <div class="field"><label for="fday" data-i18n="fixed.day">يوم الاستحقاق</label><input type="number" id="fday" min="1" max="31" inputmode="numeric" placeholder="1"></div>
-  </div>
-  <div class="form-actions"><button id="fadd" class="btn soft" data-i18n="fixed.add">إضافة التزام</button></div>
-  <div class="sep"></div>
-  <div id="fixedList"></div>
-</section>
+        <!-- Chart -->
+        <section class="card" id="chartSec">
+            <h2><span data-i18n="chart.title">آخر ٦ شهور</span><span class="hint" data-i18n="chart.hint">دخل ↔ مصروف</span></h2>
+            <div class="chart" id="chart" role="img" data-i18n-aria="chart.aria" aria-label="رسم بياني للمصاريف الشهرية"></div>
+            <div class="legend">
+                <span><i style="background:var(--bd2)"></i><span data-i18n="chart.income">الدخل</span></span>
+                <span><i style="background:var(--ac)"></i><span data-i18n="chart.spent">المصروف</span></span>
+                <span><i style="background:var(--bad)"></i><span data-i18n="chart.over">تجاوز</span></span>
+            </div>
+        </section>
 
-<!-- Extra income -->
-<section class="card">
-  <h2><span data-i18n="income.title">دخل إضافي</span><span class="hint" data-i18n="income.hint">مكافآت · شغل إضافي</span></h2>
-  <div class="row">
-    <div class="field"><label for="iAmt" data-i18n="fixed.amount">المبلغ</label><input type="number" id="iAmt" min="0" inputmode="decimal" placeholder="0"></div>
-    <div class="field"><label for="iDate" data-i18n="form.date">التاريخ</label><input type="date" id="iDate"></div>
-    <div class="field"><label for="iNote" data-i18n="form.note">ملاحظة</label><input id="iNote" data-i18n-ph="form.optional" placeholder="اختياري"></div>
-  </div>
-  <div class="form-actions"><button id="iAdd" class="btn soft" data-i18n="income.add">إضافة دخل</button></div>
-  <div class="sep"></div>
-  <div id="incomeList"></div>
-</section>
+        <!-- Budgets -->
+        <section class="card" id="budgetSec">
+            <h2><span data-i18n="budgets.title">حدود التصنيفات</span><span class="hint" data-i18n="budgets.hint">تنبيه عند التجاوز</span></h2>
+            <div class="budget-grid" id="budgetRows"></div>
+            <div class="form-actions">
+                <button id="bSave" class="btn soft" data-i18n="budgets.save">حفظ الحدود</button>
+                <button id="bClear" class="btn ghost" data-i18n="budgets.clear">مسح الكل</button>
+            </div>
+            <p class="ok-msg" id="bMsg" role="status"></p>
+        </section>
 
-<!-- Breakdown -->
-<section class="card">
-  <h2><span data-i18n="cats.title">فلوسك راحت فين</span><span class="hint" id="catsHint"></span></h2>
-  <div id="cats"></div>
-</section>
+        <!-- Fixed -->
+        <section class="card" id="fixedSec">
+            <h2><span data-i18n="fixed.title">التزامات ثابتة</span><span class="hint" data-i18n="fixed.hint">إيجار · أقساط · اشتراكات</span></h2>
+            <div class="row">
+                <div class="field"><label for="fname" data-i18n="fixed.name">الاسم</label><input id="fname" data-i18n-ph="fixed.namePh" placeholder="مثال: إيجار"></div>
+                <div class="field"><label for="famt" data-i18n="fixed.amount">المبلغ</label><input type="number" id="famt" min="0" inputmode="decimal" placeholder="0"></div>
+                <div class="field"><label for="fday" data-i18n="fixed.day">يوم الاستحقاق</label><input type="number" id="fday" min="1" max="31" inputmode="numeric" placeholder="1"></div>
+            </div>
+            <div class="form-actions"><button id="fadd" class="btn soft" data-i18n="fixed.add">إضافة التزام</button></div>
+            <div class="sep"></div>
+            <div id="fixedList"></div>
+        </section>
 
-<!-- Expenses -->
-<section class="card" id="expenses">
-  <h2><span data-i18n="expenses.title">مصاريف الشهر</span> <span class="count-pill" id="expCount">0</span></h2>
-  <div class="toolbar">
-    <div class="search-bar"><input id="q" type="search" data-i18n-ph="expenses.search" data-i18n-aria="expenses.searchAria" placeholder="بحث في المصاريف..." aria-label="بحث في المصاريف"></div>
-    <button id="xCsv" class="btn ghost sm" type="button" data-i18n-title="expenses.csv" title="تصدير CSV">⬇ CSV</button>
-    <button id="xJson" class="btn ghost sm" type="button" data-i18n-title="expenses.json" title="تصدير JSON">⬇ JSON</button>
-  </div>
-  <div id="list"></div>
-</section>
+        <!-- Extra income -->
+        <section class="card" id="incomeSec">
+            <h2><span data-i18n="income.title">دخل إضافي</span><span class="hint" data-i18n="income.hint">مكافآت · شغل إضافي</span></h2>
+            <div class="row">
+                <div class="field"><label for="iAmt" data-i18n="fixed.amount">المبلغ</label><input type="number" id="iAmt" min="0" inputmode="decimal" placeholder="0"></div>
+                <div class="field"><label for="iDate" data-i18n="form.date">التاريخ</label><input type="date" id="iDate"></div>
+                <div class="field"><label for="iNote" data-i18n="form.note">ملاحظة</label><input id="iNote" data-i18n-ph="form.optional" placeholder="اختياري"></div>
+            </div>
+            <div class="form-actions"><button id="iAdd" class="btn soft" data-i18n="income.add">إضافة دخل</button></div>
+            <div class="sep"></div>
+            <div id="incomeList"></div>
+        </section>
 
-<!-- Settings -->
-<section class="card" id="settings">
-  <h2 data-i18n="settings.title">إعداداتك</h2>
-  <div class="row">
-    <div class="field"><label for="income" data-i18n="settings.income">الدخل الشهري الأساسي</label><input type="number" id="income" min="0" inputmode="decimal" placeholder="0"></div>
-    <div class="field"><label for="pct" data-i18n="settings.savePct">نسبة التوفير (%)</label><input type="number" id="pct" min="0" max="100" inputmode="decimal" placeholder="20"></div>
-    <div class="field"><label for="currency" data-i18n="settings.currency">العملة</label>
-      <select id="currency">
-        <option value="جنيه" data-i18n="cur.جنيه">جنيه</option><option value="دولار" data-i18n="cur.دولار">دولار</option><option value="يورو" data-i18n="cur.يورو">يورو</option><option value="ريال" data-i18n="cur.ريال">ريال</option>
-        <option value="درهم" data-i18n="cur.درهم">درهم</option><option value="جنيه إسترليني" data-i18n="cur.جنيه إسترليني">جنيه إسترليني</option><option value="دينار" data-i18n="cur.دينار">دينار</option><option value="ليرة" data-i18n="cur.ليرة">ليرة</option>
-      </select>
-    </div>
-  </div>
-  <p class="err" id="setErr" role="status"></p>
+        <!-- Breakdown -->
+        <section class="card" id="breakdownSec">
+            <h2><span data-i18n="cats.title">فلوسك راحت فين</span><span class="hint" id="catsHint"></span></h2>
+            <div id="cats"></div>
+        </section>
 
-  <details class="sec" id="pwSec">
-    <summary data-i18n="settings.pw.title">🔒 تغيير كلمة المرور</summary>
-    <div class="row">
-      <div class="field"><label for="pwOld" data-i18n="settings.pw.old">الحالية</label><input id="pwOld" type="password" autocomplete="current-password"></div>
-      <div class="field"><label for="pwNew" data-i18n="settings.pw.new">الجديدة</label><input id="pwNew" type="password" autocomplete="new-password" minlength="8"></div>
-      <div class="field"><label for="pwNew2" data-i18n="settings.pw.confirm">تأكيد</label><input id="pwNew2" type="password" autocomplete="new-password" minlength="8"></div>
-    </div>
-    <div class="form-actions"><button id="pwSave" class="btn soft" data-i18n="settings.pw.save">حفظ كلمة المرور</button></div>
-    <p class="ok-msg" id="pwMsg" role="status"></p>
-  </details>
+        <!-- Expenses -->
+        <section class="card" id="expenses">
+            <h2><span data-i18n="expenses.title">مصاريف الشهر</span> <span class="count-pill" id="expCount">0</span></h2>
+            <div class="toolbar">
+                <div class="search-bar"><input id="q" type="search" data-i18n-ph="expenses.search" data-i18n-aria="expenses.searchAria" placeholder="بحث في المصاريف..." aria-label="بحث في المصاريف"></div>
+                <button id="xCsv" class="btn ghost sm" type="button" data-i18n-title="expenses.csv" title="تصدير CSV">⬇ CSV</button>
+                <button id="xJson" class="btn ghost sm" type="button" data-i18n-title="expenses.json" title="تصدير JSON">⬇ JSON</button>
+            </div>
+            <div id="list"></div>
+        </section>
 
-  <details class="sec" id="secSec">
-    <summary data-i18n="settings.sec.title">الأمان</summary>
-    <p class="sec-line"><span data-i18n="settings.sec.2fa">التحقق بخطوتين (TOTP)</span> —
-      <span data-i18n="settings.sec.status">الحالة:</span> <b id="tfaStatus" data-i18n="settings.sec.off">معطّل</b></p>
-    <div id="tfaOff">
-      <div class="form-actions"><button id="tfaStart" class="btn soft" type="button" data-i18n="settings.sec.enable">تفعيل التحقق بخطوتين</button></div>
-    </div>
-    <div id="tfaSetup" hidden>
-      <p class="hint" data-i18n="settings.sec.qrHint">امسح الكود بتطبيق المصادقة أو اكتب المفتاح يدويًا</p>
-      <div class="tfa-qr"><img id="tfaQr" width="150" height="150" alt="" hidden></div>
-      <div class="fam-code" id="tfaSecret"></div>
-      <div class="row">
-        <div class="field"><label for="tfaCode" data-i18n="settings.sec.code">كود التحقق</label><input id="tfaCode" inputmode="numeric" autocomplete="one-time-code" data-i18n-ph="settings.sec.codePh" placeholder="123456" maxlength="6"></div>
-      </div>
-      <div class="form-actions"><button id="tfaEnable" class="btn soft" type="button" data-i18n="settings.sec.enable">تفعيل التحقق بخطوتين</button></div>
-    </div>
-    <div id="tfaOn" hidden>
-      <div class="row">
-        <div class="field"><label for="tfaCode2" data-i18n="settings.sec.code">كود التحقق</label><input id="tfaCode2" inputmode="numeric" autocomplete="one-time-code" data-i18n-ph="settings.sec.codePh" placeholder="123456" maxlength="6"></div>
-      </div>
-      <div class="form-actions"><button id="tfaDisableBtn" class="btn ghost" type="button" data-i18n="settings.sec.disable">إيقاف التحقق بخطوتين</button></div>
-    </div>
-    <p class="ok-msg" id="tfaMsg" role="status"></p>
-    <div class="sep"></div>
-    <p class="sec-line"><span data-i18n="settings.gmail.title">البريد الإلكتروني / Gmail</span> —
-      <span data-i18n="settings.sec.status">الحالة:</span> <b id="gmailStatus" data-i18n="settings.gmail.none">غير مرتبط</b></p>
-    <div class="form-actions">
-      <button id="gmailLink" class="btn soft" type="button" data-i18n="settings.gmail.link">اربط حساب Gmail</button>
-    </div>
-    <p class="ok-msg" id="gmailMsg" role="status"></p>
-    <div class="sep"></div>
-    <div class="form-actions"><button id="logoutAll" class="btn ghost" type="button" data-i18n="settings.logoutAll">تسجيل الخروج من كل الأجهزة</button></div>
-    <p class="hint" data-i18n="settings.logoutAllHint">ينهي كل الجلسات على كل الأجهزة</p>
-  </details>
+        <!-- Settings -->
+        <section class="card" id="settings">
+            <h2 data-i18n="settings.title">إعداداتك</h2>
+            <div class="row">
+                <div class="field"><label for="income" data-i18n="settings.income">الدخل الشهري الأساسي</label><input type="number" id="income" min="0" inputmode="decimal" placeholder="0"></div>
+                <div class="field"><label for="pct" data-i18n="settings.savePct">نسبة التوفير (%)</label><input type="number" id="pct" min="0" max="100" inputmode="decimal" placeholder="20"></div>
+                <div class="field">
+                    <label for="currency" data-i18n="settings.currency">العملة</label>
+                    <select id="currency">
+                        <option value="جنيه" data-i18n="cur.جنيه">جنيه</option>
+                        <option value="دولار" data-i18n="cur.دولار">دولار</option>
+                        <option value="يورو" data-i18n="cur.يورو">يورو</option>
+                        <option value="ريال" data-i18n="cur.ريال">ريال</option>
+                        <option value="درهم" data-i18n="cur.درهم">درهم</option>
+                        <option value="جنيه إسترليني" data-i18n="cur.جنيه إسترليني">جنيه إسترليني</option>
+                        <option value="دينار" data-i18n="cur.دينار">دينار</option>
+                        <option value="ليرة" data-i18n="cur.ليرة">ليرة</option>
+                    </select>
+                </div>
+            </div>
+            <p class="err" id="setErr" role="status"></p>
 
-  <details class="sec" id="famSec">
-    <summary data-i18n="settings.fam.title">👨‍👩‍👧 مشاركة الميزانية مع عائلة</summary>
-    <div id="famNone">
-      <div class="row">
-        <div class="field"><label for="famName" data-i18n="settings.fam.name">اسم العائلة</label><input id="famName" data-i18n-ph="settings.fam.namePh" placeholder="مثال: أسرة أحمد"></div>
-        <div class="field" style="display:flex;align-items:end"><button id="famCreate" class="btn soft" data-i18n="settings.fam.create">إنشاء عائلة</button></div>
-      </div>
-      <div class="row" style="margin-top:8px">
-        <div class="field"><label for="famCode" data-i18n="settings.fam.joinCode">أو انضم بكود</label><input id="famCode" class="mono" placeholder="K7M2PQ" maxlength="12" autocomplete="off"></div>
-        <div class="field" style="display:flex;align-items:end"><button id="famJoin" class="btn ghost" data-i18n="settings.fam.join">انضمام</button></div>
-      </div>
-    </div>
-    <div id="famYes" hidden>
-      <p style="margin:4px 0 8px;font-size:14px"><span data-i18n="settings.fam.label">العائلة:</span> <b id="famTitle"></b></p>
-      <div class="fam-code" id="famCodeOut" data-i18n-title="settings.fam.codeTitle" title="كود العائلة"></div>
-      <div class="form-actions">
-        <button class="btn soft sm" id="famCopy" type="button" data-i18n="settings.fam.copy">📋 نسخ الكود</button>
-        <button class="btn ghost sm" id="famLeave" type="button" data-i18n="settings.fam.leave">مغادرة</button>
-      </div>
-      <p style="margin:10px 0 0"><span id="famMembers"></span></p>
-    </div>
-    <p class="err" id="famMsg" role="status"></p>
-  </details>
-</section>
+            <details class="sec" id="pwSec">
+                <summary data-i18n="settings.pw.title">🔒 تغيير كلمة المرور</summary>
+                <div class="row">
+                    <div class="field"><label for="pwOld" data-i18n="settings.pw.old">الحالية</label><input id="pwOld" type="password" autocomplete="current-password"></div>
+                    <div class="field"><label for="pwNew" data-i18n="settings.pw.new">الجديدة</label><input id="pwNew" type="password" autocomplete="new-password" minlength="8"></div>
+                    <div class="field"><label for="pwNew2" data-i18n="settings.pw.confirm">تأكيد</label><input id="pwNew2" type="password" autocomplete="new-password" minlength="8"></div>
+                </div>
+                <div class="form-actions"><button id="pwSave" class="btn soft" data-i18n="settings.pw.save">حفظ كلمة المرور</button></div>
+                <p class="ok-msg" id="pwMsg" role="status"></p>
+            </details>
 
-</main>
+            <details class="sec" id="secSec">
+                <summary data-i18n="settings.sec.title">الأمان</summary>
+                <p class="sec-line">
+                    <span data-i18n="settings.sec.2fa">التحقق بخطوتين (TOTP)</span> —
+                    <span data-i18n="settings.sec.status">الحالة:</span> <b id="tfaStatus" data-i18n="settings.sec.off">معطّل</b>
+                </p>
+                <div id="tfaOff">
+                    <div class="form-actions"><button id="tfaStart" class="btn soft" type="button" data-i18n="settings.sec.enable">تفعيل التحقق بخطوتين</button></div>
+                </div>
+                <div id="tfaSetup" hidden>
+                    <p class="hint" data-i18n="settings.sec.qrHint">امسح الكود بتطبيق المصادقة أو اكتب المفتاح يدويًا</p>
+                    <div class="tfa-qr"><img id="tfaQr" width="150" height="150" alt="" hidden></div>
+                    <div class="fam-code" id="tfaSecret"></div>
+                    <div class="row">
+                        <div class="field"><label for="tfaCode" data-i18n="settings.sec.code">كود التحقق</label><input id="tfaCode" inputmode="numeric" autocomplete="one-time-code" data-i18n-ph="settings.sec.codePh" placeholder="123456" maxlength="6"></div>
+                    </div>
+                    <div class="form-actions"><button id="tfaEnable" class="btn soft" type="button" data-i18n="settings.sec.enable">تفعيل التحقق بخطوتين</button></div>
+                </div>
+                <div id="tfaOn" hidden>
+                    <div class="row">
+                        <div class="field"><label for="tfaCode2" data-i18n="settings.sec.code">كود التحقق</label><input id="tfaCode2" inputmode="numeric" autocomplete="one-time-code" data-i18n-ph="settings.sec.codePh" placeholder="123456" maxlength="6"></div>
+                    </div>
+                    <div class="form-actions"><button id="tfaDisableBtn" class="btn ghost" type="button" data-i18n="settings.sec.disable">إيقاف التحقق بخطوتين</button></div>
+                </div>
+                <p class="ok-msg" id="tfaMsg" role="status"></p>
+                <div class="sep"></div>
+                <p class="sec-line">
+                    <span data-i18n="settings.gmail.title">البريد الإلكتروني / Gmail</span> —
+                    <span data-i18n="settings.sec.status">الحالة:</span> <b id="gmailStatus" data-i18n="settings.gmail.none">غير مرتبط</b>
+                </p>
+                <div class="form-actions">
+                    <button id="gmailLink" class="btn soft" type="button" data-i18n="settings.gmail.link">اربط حساب Gmail</button>
+                </div>
+                <p class="ok-msg" id="gmailMsg" role="status"></p>
+                <div class="sep"></div>
+                <div class="form-actions"><button id="logoutAll" class="btn ghost" type="button" data-i18n="settings.logoutAll">تسجيل الخروج من كل الأجهزة</button></div>
+                <p class="hint" data-i18n="settings.logoutAllHint">ينهي كل الجلسات على كل الأجهزة</p>
+            </details>
 
-<!-- Mobile FAB + bottom nav -->
-<button class="fab" id="fab" data-i18n-aria="fab.aria" data-i18n-title="fab.aria" aria-label="إضافة مصروف" title="إضافة مصروف">＋</button>
-<nav class="bnav" data-i18n-aria="nav.aria" aria-label="تنقل سريع">
-  <div class="inner">
-    <a href="#main" class="on" data-nav><span class="n-ico">🏠</span><span data-i18n="nav.home">الرئيسية</span></a>
-    <a href="#add" data-nav><span class="n-ico">➕</span><span data-i18n="nav.add">إضافة</span></a>
-    <a href="#expenses" data-nav><span class="n-ico">🧾</span><span data-i18n="nav.expenses">المصاريف</span></a>
-    <a href="#settings" data-nav><span class="n-ico">⚙️</span><span data-i18n="nav.settings">إعدادات</span></a>
-  </div>
-</nav>
+            <details class="sec" id="famSec">
+                <summary data-i18n="settings.fam.title">👨‍👩‍👧 مشاركة الميزانية مع عائلة</summary>
+                <div id="famNone">
+                    <div class="row">
+                        <div class="field"><label for="famName" data-i18n="settings.fam.name">اسم العائلة</label><input id="famName" data-i18n-ph="settings.fam.namePh" placeholder="مثال: أسرة أحمد"></div>
+                        <div class="field" style="display:flex;align-items:end"><button id="famCreate" class="btn soft" data-i18n="settings.fam.create">إنشاء عائلة</button></div>
+                    </div>
+                    <div class="row" style="margin-top:8px">
+                        <div class="field"><label for="famCode" data-i18n="settings.fam.joinCode">أو انضم بكود</label><input id="famCode" class="mono" placeholder="K7M2PQ" maxlength="12" autocomplete="off"></div>
+                        <div class="field" style="display:flex;align-items:end"><button id="famJoin" class="btn ghost" data-i18n="settings.fam.join">انضمام</button></div>
+                    </div>
+                </div>
+                <div id="famYes" hidden>
+                    <p style="margin:4px 0 8px;font-size:14px"><span data-i18n="settings.fam.label">العائلة:</span> <b id="famTitle"></b></p>
+                    <div class="fam-code" id="famCodeOut" data-i18n-title="settings.fam.codeTitle" title="كود العائلة"></div>
+                    <div class="form-actions">
+                        <button class="btn soft sm" id="famCopy" type="button" data-i18n="settings.fam.copy">📋 نسخ الكود</button>
+                        <button class="btn ghost sm" id="famLeave" type="button" data-i18n="settings.fam.leave">مغادرة</button>
+                    </div>
+                    <p style="margin:10px 0 0"><span id="famMembers"></span></p>
+                </div>
+                <p class="err" id="famMsg" role="status"></p>
+            </details>
+        </section>
 
-<script src="/app.js" defer></script>
+        <footer class="credit">
+            <a class="brand-credit" href="https://engmohamednowar.github.io/portfolio/" target="_blank" rel="noopener noreferrer" dir="ltr" aria-label="Developed by Eng. Mohamed Nowar — Nowar.dev">
+                <span class="nw-logo" aria-hidden="true">MN</span>
+                <span class="nw-text">
+                    <b>Nowar<i>.dev</i></b>
+                    <small>Developed by Eng. Mohamed Nowar</small>
+                </span>
+            </a>
+        </footer>
+
+    </main>
+
+    <!-- Mobile FAB + bottom nav -->
+    <button class="fab" id="fab" data-i18n-aria="fab.aria" data-i18n-title="fab.aria" aria-label="إضافة مصروف" title="إضافة مصروف">＋</button>
+    <nav class="bnav" data-i18n-aria="nav.aria" aria-label="تنقل سريع">
+        <div class="inner">
+            <a href="#main" class="on" data-nav><span class="n-ico">🏠</span><span data-i18n="nav.home">الرئيسية</span></a>
+            <a href="#add" data-nav><span class="n-ico">➕</span><span data-i18n="nav.add">إضافة</span></a>
+            <a href="#expenses" data-nav><span class="n-ico">🧾</span><span data-i18n="nav.expenses">المصاريف</span></a>
+            <a href="#settings" data-nav><span class="n-ico">⚙️</span><span data-i18n="nav.settings">إعدادات</span></a>
+        </div>
+    </nav>
+
+    <script src="/app.js" defer></script>
 </body>
 </html>

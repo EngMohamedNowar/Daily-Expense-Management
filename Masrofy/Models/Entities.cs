@@ -44,6 +44,15 @@ public class Settings
     public decimal Income { get; set; }
     public int SavePct { get; set; } = 20;
     public string Currency { get; set; } = "جنيه";
+    public bool CategoriesInitialized { get; set; }
+}
+
+public class CustomCategory
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public string Name { get; set; } = "";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
 public class Expense

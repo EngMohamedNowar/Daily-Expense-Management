@@ -160,16 +160,16 @@ public class BudgetServiceTests : IDisposable
     [Fact]
     public async Task History_ReturnsRequestedMonthsInOrder()
     {
-        var now = DateTime.UtcNow;
-        var m1 = new DateOnly(now.Year, now.Month, 1).AddMonths(-2);
-        var m2 = new DateOnly(now.Year, now.Month, 1).AddMonths(-1);
-        var m3 = new DateOnly(now.Year, now.Month, 1);
-        await _svc.AddExpenseAsync(_uid, new ExpenseRequest(100, "طعام", new DateOnly(m2.Year, m2.Month, 5), null), _ct);
-        await _svc.AddExpenseAsync(_uid, new ExpenseRequest(300, "طعام", new DateOnly(m3.Year, m3.Month, 5), null), _ct);
+        var today = DateTime.UtcNow;
+        var thisMonth = new DateOnly(today.Year, today.Month, 1);
+        var prevMonth = thisMonth.AddMonths(-1);
+        var prev2Month = thisMonth.AddMonths(-2);
+        await _svc.AddExpenseAsync(_uid, new ExpenseRequest(100, "طعام", Day(prevMonth.Year, prevMonth.Month, 5), null), _ct);
+        await _svc.AddExpenseAsync(_uid, new ExpenseRequest(300, "طعام", Day(thisMonth.Year, thisMonth.Month, 5), null), _ct);
         var hist = await _svc.GetHistoryAsync(_uid, 3, _ct);
         Assert.Equal(3, hist.Count);
-        Assert.Equal(m1.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture), hist[0].Month);
-        Assert.Equal(m3.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture), hist[2].Month);
+        Assert.Equal(prev2Month.ToString("yyyy-MM"), hist[0].Month);
+        Assert.Equal(thisMonth.ToString("yyyy-MM"), hist[2].Month);
         Assert.Equal(300, hist[2].Spent);
         Assert.Equal(100, hist[1].Spent);
         Assert.Equal(0, hist[0].Spent);
@@ -198,5 +198,67 @@ public class BudgetServiceTests : IDisposable
     {
         var ex = await Assert.ThrowsAsync<AppException>(() => _svc.GetMonthAsync(_uid, "2026-13", _ct));
         Assert.Equal(400, ex.Status);
+    }
+
+    [Fact]
+    public async Task Categories_SeedBuiltIns_AddAndDeleteAny()
+    {
+        var data = await _svc.GetMonthAsync(_uid, "2026-11", _ct);
+        Assert.Equal(8, data.Categories.Count);
+        Assert.Contains("طعام", data.Categories);
+
+        await _svc.AddCategoryAsync(_uid, "قهوة", _ct);
+        data = await _svc.GetMonthAsync(_uid, "2026-11", _ct);
+        Assert.Contains("قهوة", data.Categories);
+
+        var dup = await Assert.ThrowsAsync<AppException>(() => _svc.AddCategoryAsync(_uid, "قهوة", _ct));
+        Assert.Equal(400, dup.Status);
+
+        await _svc.DeleteCategoryAsync(_uid, "طعام", _ct);
+        await _svc.DeleteCategoryAsync(_uid, "قهوة", _ct);
+        data = await _svc.GetMonthAsync(_uid, "2026-11", _ct);
+        Assert.DoesNotContain("طعام", data.Categories);
+        Assert.DoesNotContain("قهوة", data.Categories);
+        Assert.Equal(7, data.Categories.Count);
+    }
+
+    [Fact]
+    public async Task Categories_RenameMovesExpensesAndBudgets()
+    {
+        var data = await _svc.GetMonthAsync(_uid, "2026-11", _ct);
+        Assert.Contains("طعام", data.Categories);
+
+        await _svc.AddExpenseAsync(_uid, new ExpenseRequest(120, "طعام", Day(2026, 11, 5), "غدا"), _ct);
+        await _svc.ReplaceBudgetsAsync(_uid, [new CategoryBudgetRequest("طعام", 500)], _ct);
+
+        await _svc.RenameCategoryAsync(_uid, "طعام", "أكل", _ct);
+        data = await _svc.GetMonthAsync(_uid, "2026-11", _ct);
+
+        Assert.Contains("أكل", data.Categories);
+        Assert.DoesNotContain("طعام", data.Categories);
+        Assert.Contains(data.Expenses, e => e.Cat == "أكل");
+        Assert.DoesNotContain(data.Expenses, e => e.Cat == "طعام");
+        Assert.Equal("أكل", Assert.Single(data.Budgets).Cat);
+
+        var dup = await Assert.ThrowsAsync<AppException>(() => _svc.RenameCategoryAsync(_uid, "أكل", "مواصلات", _ct));
+        Assert.Equal(400, dup.Status);
+        var missing = await Assert.ThrowsAsync<AppException>(() => _svc.RenameCategoryAsync(_uid, "nope", "x", _ct));
+        Assert.Equal(404, missing.Status);
+    }
+
+    [Fact]
+    public async Task Categories_CanDeleteAll_AndInvalidOrLimit()
+    {
+        var data = await _svc.GetMonthAsync(_uid, "2026-11", _ct);
+        foreach (var c in data.Categories.ToList()) await _svc.DeleteCategoryAsync(_uid, c, _ct);
+        data = await _svc.GetMonthAsync(_uid, "2026-11", _ct);
+        Assert.Empty(data.Categories);
+
+        var bad = await Assert.ThrowsAsync<AppException>(() => _svc.AddCategoryAsync(_uid, "   ", _ct));
+        Assert.Equal(400, bad.Status);
+
+        for (var i = 0; i < 50; i++) await _svc.AddCategoryAsync(_uid, "cat" + i, _ct);
+        var over = await Assert.ThrowsAsync<AppException>(() => _svc.AddCategoryAsync(_uid, "oneMore", _ct));
+        Assert.Equal(400, over.Status);
     }
 }

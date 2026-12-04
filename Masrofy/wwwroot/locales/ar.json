@@ -17,7 +17,6 @@
   "login.username": "اسم المستخدم",
   "login.usernamePh": "اسمك",
   "login.password": "كلمة المرور",
-  "login.remember": "تذكرني",
   "login.signin": "دخول",
   "login.create": "إنشاء الحساب",
   "login.noAccount": "معندكش حساب؟ سجّل حساب جديد",
@@ -87,6 +86,7 @@
   "form.cancel": "إلغاء",
   "form.edit": "تعديل مصروف",
   "form.saveEdit": "حفظ التعديل",
+  "form.save": "حفظ",
 
   "chart.title": "آخر ٦ شهور",
   "chart.hint": "دخل ↔ مصروف",
@@ -132,6 +132,12 @@
   "cats.title": "فلوسك راحت فين",
   "cats.over": "فوق الحد",
   "cats.empty": "لسه ما سجلتش مصاريف الشهر ده — ابدأ من فوق ⚡",
+  "cats.new": "تصنيف جديد",
+  "cats.namePh": "اسم التصنيف",
+  "cats.remove": "حذف التصنيف",
+  "cats.edit": "تعديل",
+  "cats.delete": "حذف",
+  "cats.tip": "اضغط مطوّلاً أو كليك يمين على التصنيف للخيارات",
 
   "expenses.title": "مصاريف الشهر",
   "expenses.search": "بحث في المصاريف...",

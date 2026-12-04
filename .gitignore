@@ -1,8 +1,11 @@
 bin/
 obj/
 .vs/
+publish/
 *.user
 *.db
 *.db-wal
 *.db-shm
 data/keys/
+*.publishSettings
+appsettings.Production.json

@@ -1,4 +1,4 @@
-var CACHE = 'masrofy-v8';
+var CACHE = 'masrofy-v10';
 var ASSETS = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest', '/icon.svg', '/locales/ar.json', '/locales/en.json'];
 
 self.addEventListener('install', function (e) {
