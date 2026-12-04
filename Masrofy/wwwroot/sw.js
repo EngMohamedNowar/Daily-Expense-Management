@@ -1,8 +1,17 @@
-var CACHE = 'masrofy-v10';
+var CACHE = 'masrofy-v11';
 var ASSETS = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest', '/icon.svg', '/locales/ar.json', '/locales/en.json'];
 
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(
+    caches.open(CACHE).then(function (c) {
+      return Promise.all(ASSETS.map(function (url) {
+        // cache: 'reload' bypasses the HTTP cache so a new deploy always lands in the SW cache
+        return fetch(new Request(url, { cache: 'reload' })).then(function (resp) {
+          if (resp && resp.ok) return c.put(url, resp);
+        }).catch(function () {});
+      }));
+    }).then(function () { return self.skipWaiting(); })
+  );
 });
 
 self.addEventListener('activate', function (e) {
@@ -17,17 +26,23 @@ self.addEventListener('fetch', function (e) {
   var url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.pathname.indexOf('/api/') === 0 || url.pathname === '/health') return;
   if (url.origin !== self.location.origin) return;
-  if (url.search) return; // never cache tokenized/parameterized URLs (reset, verify, …)
+  if (url.search) return; // never cache tokenized/parameterized URLs (reset, verify, .)
+
+  // Network-first so a deploy is always picked up (no stale HTML/JS skew).
+  // Falls back to the cache when offline.
   e.respondWith(
-    caches.match(e.request).then(function (cached) {
-      var network = fetch(e.request).then(function (resp) {
-        if (resp.ok) {
-          var clone = resp.clone();
-          caches.open(CACHE).then(function (c) { c.put(e.request, clone); });
-        }
-        return resp;
-      }).catch(function () { return cached; });
-      return cached || network;
+    fetch(e.request).then(function (resp) {
+      if (resp.ok) {
+        var clone = resp.clone();
+        caches.open(CACHE).then(function (c) { c.put(e.request, clone); });
+      }
+      return resp;
+    }).catch(function () {
+      return caches.match(e.request).then(function (cached) {
+        if (cached) return cached;
+        if (e.request.mode === 'navigate') return caches.match('/index.html');
+        return Response.error();
+      });
     })
   );
 });

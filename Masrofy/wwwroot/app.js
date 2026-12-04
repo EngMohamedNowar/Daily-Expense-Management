@@ -17,6 +17,7 @@ var LANG = (function () {
 })();
 
 function $(i) { return document.getElementById(i) }
+function setHidden(id, v) { var el = $(id); if (el) el.hidden = v }
 function esc(t) { var d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML }
 function has(k) { return LOC[k] != null }
 function t(k, a) {
@@ -101,10 +102,10 @@ function updateLoginTexts() {
   $('luField').hidden = (m === 'forgot' || m === 'reset' || m === '2fa');
   $('lpField').hidden = (m === 'forgot' || m === '2fa');
   $('lemailField').hidden = !(m === 'register' || m === 'forgot');
-  $('lp2Field').hidden = m !== 'reset';
-  $('l2faField').hidden = m !== '2fa';
-  $('lforgotRow').hidden = m !== 'login';
-  $('oauthBox').hidden = !(googleOn && m === 'login');
+  setHidden('lp2Field', m !== 'reset');
+  setHidden('l2faField', m !== '2fa');
+  setHidden('lforgotRow', m !== 'login');
+  setHidden('oauthBox', !(googleOn && m === 'login'));
   $('lp').autocomplete = (m === 'register' || m === 'reset') ? 'new-password' : 'current-password';
   $('lpLabel').textContent = (m === 'reset') ? t('settings.pw.new') : t('login.password');
 }
@@ -886,10 +887,11 @@ $('verifyLogout').onclick = async function () {
 
 /* security: two-factor + sign out everywhere */
 function renderTfa() {
-  $('tfaStatus').textContent = twoFactorOn ? t('settings.sec.on') : t('settings.sec.off');
-  $('tfaOff').hidden = twoFactorOn || tfaState === 'setup';
-  $('tfaSetup').hidden = tfaState !== 'setup';
-  $('tfaOn').hidden = !twoFactorOn;
+  var st = $('tfaStatus');
+  if (st) st.textContent = twoFactorOn ? t('settings.sec.on') : t('settings.sec.off');
+  setHidden('tfaOff', twoFactorOn || tfaState === 'setup');
+  setHidden('tfaSetup', tfaState !== 'setup');
+  setHidden('tfaOn', !twoFactorOn);
 }
 function tfaMsg(msg, ok) {
   $('tfaMsg').className = ok ? 'ok-msg' : 'err';
@@ -962,6 +964,11 @@ $('fab').onclick = function () {
 
 /* PWA */
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  var swHadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    // A newer service worker took over after a deploy: reload once to pick up fresh assets.
+    if (swHadController) location.reload();
+  });
   navigator.serviceWorker.register('/sw.js').catch(function () {});
 }
 
