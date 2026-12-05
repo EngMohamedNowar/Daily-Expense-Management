@@ -62,6 +62,15 @@
         <button type="button" class="cat-menu-item danger" data-catact="delete" role="menuitem"><span class="mi-ico" aria-hidden="true">🗑️</span><span data-i18n="cats.delete">حذف</span></button>
     </div>
 
+    <div id="confirmBack" class="confirm-back" hidden></div>
+    <div id="confirmDlg" class="confirm-dlg" role="alertdialog" aria-modal="true" aria-labelledby="confirmMsg" hidden>
+        <p id="confirmMsg" class="confirm-msg"></p>
+        <div class="confirm-acts">
+            <button type="button" id="confirmCancel" class="btn ghost sm" data-i18n="form.cancel">إلغاء</button>
+            <button type="button" id="confirmOk" class="btn danger-solid sm" data-i18n="confirm.yes">تأكيد</button>
+        </div>
+    </div>
+
     <main class="wrap" id="main">
 
         <!-- Header -->
@@ -76,7 +85,14 @@
                     </div>
                 </div>
             </div>
+            <nav class="top-nav" data-i18n-aria="nav.topAria" aria-label="أقسام الصفحة">
+                <a href="#main" data-i18n="nav.home">الرئيسية</a>
+                <a href="#expenses" data-i18n="nav.expenses">المصاريف</a>
+                <a href="#budgetSec" data-i18n="nav.plan">التخطيط</a>
+                <a href="#settings" data-i18n="nav.settings">إعدادات</a>
+            </nav>
             <div class="actions">
+                <button class="icon-btn theme-btn" id="themeBtn" type="button" data-i18n-aria="theme.switch" data-i18n-title="theme.switch" aria-label="تغيير المظهر" title="تغيير المظهر">🌗</button>
                 <button class="icon-btn lang-toggle langToggle" data-i18n-aria="lang.switch" aria-label="تغيير اللغة" title="تغيير اللغة">EN</button>
                 <div class="month-pill">
                     <label for="month">📅</label>
@@ -104,93 +120,125 @@
         <!-- Stats -->
         <div class="grid" id="stats" aria-live="polite"></div>
 
-        <!-- Quick add expense -->
-        <section class="card" id="add">
-            <h2><span id="expFormTitle">تسجيل مصروف</span><span class="hint" data-i18n="form.quick">سريع ⚡</span></h2>
-            <div class="chips" id="catChips" role="listbox" data-i18n-aria="cats.aria" aria-label="نوع المصروف"></div>
-            <p class="cat-hint" data-i18n="cats.tip">اضغط مطوّلاً أو كليك يمين على التصنيف للخيارات</p>
-            <div class="cat-add-row" id="catAddRow" hidden>
-                <input id="catNew" maxlength="40" data-i18n-ph="cats.namePh" data-i18n-aria="cats.namePh" placeholder="اسم التصنيف" aria-label="اسم التصنيف">
-                <button id="catAddSave" class="btn soft sm" type="button" data-i18n="form.add">إضافة</button>
-                <button id="catAddCancel" class="btn ghost sm" type="button" data-i18n="form.cancel">إلغاء</button>
-            </div>
-            <p class="err" id="catErr" role="status"></p>
-            <input type="hidden" id="ecat" value="طعام">
-            <div class="row" style="margin-top:12px">
-                <div class="field"><label for="eamt" data-i18n="form.amount">المبلغ</label><input type="number" id="eamt" min="0" inputmode="decimal" placeholder="0" required></div>
-                <div class="field"><label for="edate" data-i18n="form.date">التاريخ</label><input type="date" id="edate"></div>
-                <div class="field"><label for="enote" data-i18n="form.note">ملاحظة</label><input id="enote" data-i18n-ph="form.optional" placeholder="اختياري" maxlength="200"></div>
-            </div>
-            <div class="form-actions">
-                <button id="eadd" class="btn">إضافة مصروف</button>
-                <button id="ecancel" class="btn ghost" data-i18n="form.cancel" hidden>إلغاء</button>
-            </div>
-        </section>
+        <div class="dash-cols">
+            <div class="dash-col dash-main">
+                <!-- Quick add expense -->
+                <section class="card" id="add">
+                    <h2><span id="expFormTitle">تسجيل مصروف</span><span class="hint" data-i18n="form.quick">سريع ⚡</span></h2>
+                    <div class="chips" id="catChips" role="listbox" data-i18n-aria="cats.aria" aria-label="نوع المصروف"></div>
+                    <div class="cat-hint-row">
+                        <p class="cat-hint" data-i18n="cats.tip">اضغط مطوّلاً أو كليك يمين على التصنيف للخيارات</p>
+                        <button type="button" id="catManageBtn" class="cat-manage-btn" data-i18n="cats.manage">إدارة</button>
+                    </div>
+                    <div class="cat-add-row" id="catAddRow" hidden>
+                        <input id="catNew" maxlength="40" data-i18n-ph="cats.namePh" data-i18n-aria="cats.namePh" placeholder="اسم التصنيف" aria-label="اسم التصنيف">
+                        <button id="catAddSave" class="btn soft sm" type="button" data-i18n="form.add">إضافة</button>
+                        <button id="catAddCancel" class="btn ghost sm" type="button" data-i18n="form.cancel">إلغاء</button>
+                    </div>
+                    <p class="err" id="catErr" role="status"></p>
+                    <input type="hidden" id="ecat" value="طعام">
+                    <div class="row" style="margin-top:12px">
+                        <div class="field"><label for="eamt" data-i18n="form.amount">المبلغ</label><input type="number" id="eamt" min="0" inputmode="decimal" placeholder="0" required></div>
+                        <div class="field"><label for="edate" data-i18n="form.date">التاريخ</label><input type="date" id="edate"></div>
+                        <div class="field"><label for="enote" data-i18n="form.note">ملاحظة</label><input id="enote" data-i18n-ph="form.optional" placeholder="اختياري" maxlength="200"></div>
+                    </div>
+                    <div class="quick-amts" id="quickAmts" role="group" data-i18n-aria="form.quickAmts" aria-label="مبالغ سريعة">
+                        <button type="button" class="q-amt" data-qamt="50">+50</button>
+                        <button type="button" class="q-amt" data-qamt="100">+100</button>
+                        <button type="button" class="q-amt" data-qamt="200">+200</button>
+                        <button type="button" class="q-amt" data-qamt="500">+500</button>
+                        <button type="button" class="q-amt q-repeat" id="repeatLast" hidden>↻ <span data-i18n="form.repeatLast">تكرار الأخير</span></button>
+                    </div>
+                    <div class="form-actions">
+                        <button id="eadd" class="btn">إضافة مصروف</button>
+                        <button id="ecancel" class="btn ghost" data-i18n="form.cancel" hidden>إلغاء</button>
+                    </div>
+                </section>
 
-        <!-- Chart -->
-        <section class="card" id="chartSec">
-            <h2><span data-i18n="chart.title">آخر ٦ شهور</span><span class="hint" data-i18n="chart.hint">دخل ↔ مصروف</span></h2>
-            <div class="chart" id="chart" role="img" data-i18n-aria="chart.aria" aria-label="رسم بياني للمصاريف الشهرية"></div>
-            <div class="legend">
-                <span><i style="background:var(--bd2)"></i><span data-i18n="chart.income">الدخل</span></span>
-                <span><i style="background:var(--ac)"></i><span data-i18n="chart.spent">المصروف</span></span>
-                <span><i style="background:var(--bad)"></i><span data-i18n="chart.over">تجاوز</span></span>
+                <!-- Expenses -->
+                <section class="card" id="expenses">
+                    <h2><span data-i18n="expenses.title">مصاريف الشهر</span> <span class="count-pill" id="expCount">0</span></h2>
+                    <div class="toolbar">
+                        <div class="search-bar"><input id="q" type="search" data-i18n-ph="expenses.search" data-i18n-aria="expenses.searchAria" placeholder="بحث في المصاريف..." aria-label="بحث في المصاريف"></div>
+                        <button id="expSort" class="btn ghost sm" type="button" data-i18n-aria="expenses.sortAria" aria-label="ترتيب المصاريف">⇅ <span id="expSortLbl" data-i18n="expenses.sortNewest">الأحدث</span></button>
+                        <button id="xCsv" class="btn ghost sm" type="button" data-i18n-title="expenses.csv" title="تصدير CSV">⬇ CSV</button>
+                        <button id="xJson" class="btn ghost sm" type="button" data-i18n-title="expenses.json" title="تصدير JSON">⬇ JSON</button>
+                    </div>
+                    <div id="expCatFilter" class="exp-filter" hidden></div>
+                    <div id="expTableHead" class="exp-thead" hidden>
+                        <span data-i18n="expenses.colCat">التصنيف</span>
+                        <span data-i18n="expenses.colNote">الملاحظة</span>
+                        <span data-i18n="expenses.colDate">التاريخ</span>
+                        <span data-i18n="expenses.colAmt">المبلغ</span>
+                        <span data-i18n="expenses.colAct">إجراءات</span>
+                    </div>
+                    <div id="list"></div>
+                </section>
             </div>
-        </section>
 
-        <!-- Budgets -->
-        <section class="card" id="budgetSec">
-            <h2><span data-i18n="budgets.title">حدود التصنيفات</span><span class="hint" data-i18n="budgets.hint">تنبيه عند التجاوز</span></h2>
-            <div class="budget-grid" id="budgetRows"></div>
-            <div class="form-actions">
-                <button id="bSave" class="btn soft" data-i18n="budgets.save">حفظ الحدود</button>
-                <button id="bClear" class="btn ghost" data-i18n="budgets.clear">مسح الكل</button>
+            <div class="dash-col dash-side">
+                <!-- Chart -->
+                <section class="card" id="chartSec">
+                    <h2><span data-i18n="chart.title">آخر ٦ شهور</span><span class="hint" data-i18n="chart.hint">دخل ↔ مصروف</span></h2>
+                    <div class="chart" id="chart" role="img" data-i18n-aria="chart.aria" aria-label="رسم بياني للمصاريف الشهرية"></div>
+                    <div id="chartInfo" class="chart-info" aria-live="polite" data-i18n="chart.tapHint">اضغط أو مرّر على شهر للتفاصيل</div>
+                    <div class="legend">
+                        <span><i style="background:var(--bd2)"></i><span data-i18n="chart.income">الدخل</span></span>
+                        <span><i style="background:var(--ac)"></i><span data-i18n="chart.spent">المصروف</span></span>
+                        <span><i style="background:var(--bad)"></i><span data-i18n="chart.over">تجاوز</span></span>
+                    </div>
+                </section>
+
+                <!-- Breakdown -->
+                <section class="card" id="breakdownSec">
+                    <h2><span data-i18n="cats.title">فلوسك راحت فين</span><span class="hint" id="catsHint"></span></h2>
+                    <div id="cats"></div>
+                </section>
+
+                <!-- Budgets -->
+                <section class="card collapsible-mobile" id="budgetSec">
+                    <h2><span data-i18n="budgets.title">حدود التصنيفات</span><span class="hint-acts"><span class="hint" data-i18n="budgets.hint">تنبيه عند التجاوز</span><button type="button" class="fold-btn" data-fold="budgetSec" aria-expanded="true" aria-label="Toggle">▾</button></span></h2>
+                    <div class="sec-body">
+                        <div class="budget-grid" id="budgetRows"></div>
+                        <div class="form-actions">
+                            <button id="bSave" class="btn soft" data-i18n="budgets.save">حفظ الحدود</button>
+                            <button id="bClear" class="btn ghost" data-i18n="budgets.clear">مسح الكل</button>
+                        </div>
+                        <p class="ok-msg" id="bMsg" role="status"></p>
+                    </div>
+                </section>
+
+                <!-- Fixed -->
+                <section class="card collapsible-mobile" id="fixedSec">
+                    <h2><span data-i18n="fixed.title">التزامات ثابتة</span><span class="hint-acts"><span class="hint" data-i18n="fixed.hint">إيجار · أقساط · اشتراكات</span><button type="button" class="fold-btn" data-fold="fixedSec" aria-expanded="true" aria-label="Toggle">▾</button></span></h2>
+                    <div class="sec-body">
+                        <div class="row">
+                            <div class="field"><label for="fname" data-i18n="fixed.name">الاسم</label><input id="fname" data-i18n-ph="fixed.namePh" placeholder="مثال: إيجار"></div>
+                            <div class="field"><label for="famt" data-i18n="fixed.amount">المبلغ</label><input type="number" id="famt" min="0" inputmode="decimal" placeholder="0"></div>
+                            <div class="field"><label for="fday" data-i18n="fixed.day">يوم الاستحقاق</label><input type="number" id="fday" min="1" max="31" inputmode="numeric" placeholder="1"></div>
+                        </div>
+                        <div class="form-actions"><button id="fadd" class="btn soft" data-i18n="fixed.add">إضافة التزام</button></div>
+                        <div class="sep"></div>
+                        <div id="fixedList"></div>
+                    </div>
+                </section>
+
+                <!-- Extra income -->
+                <section class="card collapsible-mobile" id="incomeSec">
+                    <h2><span data-i18n="income.title">دخل إضافي</span><span class="hint-acts"><span class="hint" data-i18n="income.hint">مكافآت · شغل إضافي</span><button type="button" class="fold-btn" data-fold="incomeSec" aria-expanded="true" aria-label="Toggle">▾</button></span></h2>
+                    <div class="sec-body">
+                        <div class="row">
+                            <div class="field"><label for="iAmt" data-i18n="fixed.amount">المبلغ</label><input type="number" id="iAmt" min="0" inputmode="decimal" placeholder="0"></div>
+                            <div class="field"><label for="iDate" data-i18n="form.date">التاريخ</label><input type="date" id="iDate"></div>
+                            <div class="field"><label for="iNote" data-i18n="form.note">ملاحظة</label><input id="iNote" data-i18n-ph="form.optional" placeholder="اختياري"></div>
+                        </div>
+                        <div class="form-actions"><button id="iAdd" class="btn soft" data-i18n="income.add">إضافة دخل</button></div>
+                        <div class="sep"></div>
+                        <div id="incomeList"></div>
+                    </div>
+                </section>
             </div>
-            <p class="ok-msg" id="bMsg" role="status"></p>
-        </section>
-
-        <!-- Fixed -->
-        <section class="card" id="fixedSec">
-            <h2><span data-i18n="fixed.title">التزامات ثابتة</span><span class="hint" data-i18n="fixed.hint">إيجار · أقساط · اشتراكات</span></h2>
-            <div class="row">
-                <div class="field"><label for="fname" data-i18n="fixed.name">الاسم</label><input id="fname" data-i18n-ph="fixed.namePh" placeholder="مثال: إيجار"></div>
-                <div class="field"><label for="famt" data-i18n="fixed.amount">المبلغ</label><input type="number" id="famt" min="0" inputmode="decimal" placeholder="0"></div>
-                <div class="field"><label for="fday" data-i18n="fixed.day">يوم الاستحقاق</label><input type="number" id="fday" min="1" max="31" inputmode="numeric" placeholder="1"></div>
-            </div>
-            <div class="form-actions"><button id="fadd" class="btn soft" data-i18n="fixed.add">إضافة التزام</button></div>
-            <div class="sep"></div>
-            <div id="fixedList"></div>
-        </section>
-
-        <!-- Extra income -->
-        <section class="card" id="incomeSec">
-            <h2><span data-i18n="income.title">دخل إضافي</span><span class="hint" data-i18n="income.hint">مكافآت · شغل إضافي</span></h2>
-            <div class="row">
-                <div class="field"><label for="iAmt" data-i18n="fixed.amount">المبلغ</label><input type="number" id="iAmt" min="0" inputmode="decimal" placeholder="0"></div>
-                <div class="field"><label for="iDate" data-i18n="form.date">التاريخ</label><input type="date" id="iDate"></div>
-                <div class="field"><label for="iNote" data-i18n="form.note">ملاحظة</label><input id="iNote" data-i18n-ph="form.optional" placeholder="اختياري"></div>
-            </div>
-            <div class="form-actions"><button id="iAdd" class="btn soft" data-i18n="income.add">إضافة دخل</button></div>
-            <div class="sep"></div>
-            <div id="incomeList"></div>
-        </section>
-
-        <!-- Breakdown -->
-        <section class="card" id="breakdownSec">
-            <h2><span data-i18n="cats.title">فلوسك راحت فين</span><span class="hint" id="catsHint"></span></h2>
-            <div id="cats"></div>
-        </section>
-
-        <!-- Expenses -->
-        <section class="card" id="expenses">
-            <h2><span data-i18n="expenses.title">مصاريف الشهر</span> <span class="count-pill" id="expCount">0</span></h2>
-            <div class="toolbar">
-                <div class="search-bar"><input id="q" type="search" data-i18n-ph="expenses.search" data-i18n-aria="expenses.searchAria" placeholder="بحث في المصاريف..." aria-label="بحث في المصاريف"></div>
-                <button id="xCsv" class="btn ghost sm" type="button" data-i18n-title="expenses.csv" title="تصدير CSV">⬇ CSV</button>
-                <button id="xJson" class="btn ghost sm" type="button" data-i18n-title="expenses.json" title="تصدير JSON">⬇ JSON</button>
-            </div>
-            <div id="list"></div>
-        </section>
+        </div>
 
         <!-- Settings -->
         <section class="card" id="settings">
@@ -306,7 +354,7 @@
     <nav class="bnav" data-i18n-aria="nav.aria" aria-label="تنقل سريع">
         <div class="inner">
             <a href="#main" class="on" data-nav><span class="n-ico">🏠</span><span data-i18n="nav.home">الرئيسية</span></a>
-            <a href="#add" data-nav><span class="n-ico">➕</span><span data-i18n="nav.add">إضافة</span></a>
+            <a href="#budgetSec" data-nav><span class="n-ico">📊</span><span data-i18n="nav.plan">التخطيط</span></a>
             <a href="#expenses" data-nav><span class="n-ico">🧾</span><span data-i18n="nav.expenses">المصاريف</span></a>
             <a href="#settings" data-nav><span class="n-ico">⚙️</span><span data-i18n="nav.settings">إعدادات</span></a>
         </div>
