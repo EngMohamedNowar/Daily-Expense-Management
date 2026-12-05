@@ -575,7 +575,10 @@ input, select, textarea {
     display: flex;
     flex-wrap: wrap;
     gap: 7px;
-    margin-top: 2px
+    margin-top: 2px;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
 }
 
 .chip {
@@ -589,6 +592,7 @@ input, select, textarea {
     cursor: pointer;
     transition: .14s;
     user-select: none;
+    -webkit-user-select: none;
     -webkit-touch-callout: none;
 }
 
@@ -610,7 +614,8 @@ input, select, textarea {
         height: 7px;
         border-radius: 50%;
         margin-inline-end: 6px;
-        vertical-align: 1px
+        vertical-align: 1px;
+        pointer-events: none
     }
 
 .chip-wrap {
@@ -685,7 +690,10 @@ input, select, textarea {
     position: fixed;
     inset: 0;
     z-index: 60;
-    background: transparent
+    background: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
 }
 
 .cat-menu {
@@ -701,7 +709,10 @@ input, select, textarea {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    animation: catmenu-in .12s ease-out
+    animation: catmenu-in .12s ease-out;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
 }
 
 @keyframes catmenu-in {
@@ -729,7 +740,10 @@ input, select, textarea {
     font-size: 14px;
     font-weight: 650;
     text-align: start;
-    cursor: pointer
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
 }
 
     .cat-menu-item:hover,

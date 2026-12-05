@@ -3,7 +3,7 @@ var CAT_ICON = { 'طعام': '🍽️', 'مواصلات': '🚌', 'فواتير'
 var COL = ['#1d4ed8', '#0ea5e9', '#4338ca', '#38bdf8', '#7c3aed', '#1d4ed8', '#6366f1', '#64748b'];
 var D = { income: 0, baseIncome: 0, savePct: 20, currency: 'جنيه', expenses: [], fixed: [], budgets: [], incomeEntries: [], members: [] };
 var HISTORY = [], timer, editId = null, catSel = 'طعام';
-var editingCat = null, catMenuFor = null, suppressUntil = 0, lpTimer = null, lpStart = null;
+var editingCat = null, catMenuFor = null, suppressUntil = 0, lpTimer = null, lpStart = null, lpFired = false;
 var mode = 'login'; // login | register | forgot | reset | 2fa
 var resetToken = '', googleOn = false, hadSession = false, justVerified = false;
 var twoFactorOn = false, tfaState = 'off', toastTimer;
@@ -410,6 +410,10 @@ function syncCats() {
 /* Options menu: long-press on touch, right-click on desktop */
 function openCatMenu(name, x, y) {
   if (!name) return;
+  try {
+    var sel = window.getSelection && window.getSelection();
+    if (sel && sel.rangeCount) sel.removeAllRanges();
+  } catch (e) {}
   catMenuFor = name;
   var m = $('catMenu'), back = $('catMenuBack');
   m.hidden = false; back.hidden = false;
@@ -520,15 +524,23 @@ $('catChips').addEventListener('click', function (ev) {
 });
 
 /* Long-press (touch) opens the options menu; right-click does the same */
-function cancelLongPress() { clearTimeout(lpTimer); lpTimer = null; lpStart = null }
+function cancelLongPress(ev) {
+  clearTimeout(lpTimer); lpTimer = null; lpStart = null;
+  if (lpFired && (!ev || ev.type !== 'pointerleave')) {
+    lpFired = false;
+    suppressUntil = Date.now() + 400;
+  }
+}
 $('catChips').addEventListener('pointerdown', function (ev) {
   if (ev.button !== undefined && ev.button !== 0) return;
   var chip = ev.target.closest('[data-chip]');
   if (!chip) return;
-  cancelLongPress();
+  clearTimeout(lpTimer); lpTimer = null; lpStart = null;
+  lpFired = false;
   lpStart = { x: ev.clientX, y: ev.clientY };
   lpTimer = setTimeout(function () {
     lpTimer = null;
+    lpFired = true;
     suppressUntil = Date.now() + 800;
     var r = chip.getBoundingClientRect();
     openCatMenu(chip.dataset.chip, r.left + r.width / 2, r.bottom);
@@ -539,19 +551,28 @@ $('catChips').addEventListener('pointermove', function (ev) {
   if (!lpTimer || !lpStart) return;
   if (Math.abs(ev.clientX - lpStart.x) > 10 || Math.abs(ev.clientY - lpStart.y) > 10) cancelLongPress();
 });
-['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) {
-  $('catChips').addEventListener(n, cancelLongPress);
+$('catChips').addEventListener('pointerleave', cancelLongPress);
+['pointerup', 'pointercancel'].forEach(function (n) {
+  document.addEventListener(n, cancelLongPress);
 });
 window.addEventListener('scroll', function () { cancelLongPress(); closeCatMenu() }, { passive: true });
 
+$('catChips').addEventListener('selectstart', function (ev) { ev.preventDefault() });
 $('catChips').addEventListener('contextmenu', function (ev) {
+  ev.preventDefault();
   var chip = ev.target.closest('[data-chip]');
   if (!chip) return;
-  ev.preventDefault();
-  cancelLongPress();
+  var fromTouch = !!lpTimer;
+  clearTimeout(lpTimer); lpTimer = null; lpStart = null;
+  lpFired = fromTouch;
+  if (fromTouch) suppressUntil = Date.now() + 800;
   openCatMenu(chip.dataset.chip, ev.clientX, ev.clientY);
 });
 
+['contextmenu', 'selectstart'].forEach(function (n) {
+  $('catMenuBack').addEventListener(n, function (ev) { ev.preventDefault() });
+  $('catMenu').addEventListener(n, function (ev) { ev.preventDefault() });
+});
 $('catMenu').addEventListener('click', function (ev) {
   var btn = ev.target.closest('[data-catact]');
   if (!btn || !catMenuFor) return;
@@ -560,7 +581,10 @@ $('catMenu').addEventListener('click', function (ev) {
   if (act === 'edit') startEditCat(name);
   else if (act === 'delete') removeCat(name);
 });
-$('catMenuBack').addEventListener('click', closeCatMenu);
+$('catMenuBack').addEventListener('click', function () {
+  if (Date.now() < suppressUntil) return;
+  closeCatMenu();
+});
 document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') closeCatMenu() });
 $('catAddSave').onclick = saveCat;
 $('catAddCancel').onclick = closeCatAdd;
