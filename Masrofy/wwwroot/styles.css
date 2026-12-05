@@ -1664,7 +1664,7 @@ details.sec {
 }
 
 .fold-btn {
-    display: none;
+    display: grid;
     border: 1px solid var(--bd);
     background: var(--bg);
     color: var(--tx2);
@@ -1677,9 +1677,27 @@ details.sec {
     transition: transform .15s
 }
 
-.collapsible-mobile.folded .fold-btn {
-    transform: rotate(-90deg)
+.collapsible-mobile > h2 {
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none
 }
+
+.collapsible-mobile.folded {
+    align-self: start
+}
+
+    .collapsible-mobile.folded .fold-btn {
+        transform: rotate(-90deg)
+    }
+
+    .collapsible-mobile.folded .sec-body {
+        display: none
+    }
+
+    .collapsible-mobile.folded h2 {
+        margin-bottom: 0
+    }
 
 .dash-cols,
 .dash-col,
@@ -1864,18 +1882,6 @@ details.sec {
             pointer-events: none;
             transform: scale(.84)
         }
-
-    .fold-btn {
-        display: grid
-    }
-
-    .collapsible-mobile.folded .sec-body {
-        display: none
-    }
-
-    .collapsible-mobile.folded h2 {
-        margin-bottom: 0
-    }
 
     .bnav {
         display: block
