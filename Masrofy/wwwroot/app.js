@@ -4,6 +4,14 @@ var COL = ['#1d4ed8', '#0ea5e9', '#4338ca', '#38bdf8', '#7c3aed', '#1d4ed8', '#6
 var D = { income: 0, baseIncome: 0, savePct: 20, currency: 'جنيه', expenses: [], fixed: [], budgets: [], incomeEntries: [], members: [] };
 var HISTORY = [], timer, editId = null, catSel = 'طعام';
 var editingCat = null, catMenuFor = null, suppressUntil = 0, lpTimer = null, lpStart = null, lpFired = false;
+var catManageMode = false, catFilter = '', expSort = 'newest', confirmRes = null, chartActiveIdx = -1;
+var THEME = (function () {
+  try {
+    var s = localStorage.getItem('masrofy.theme');
+    if (s === 'light' || s === 'dark' || s === 'auto') return s;
+  } catch (e) {}
+  return 'auto';
+})();
 var mode = 'login'; // login | register | forgot | reset | 2fa
 var resetToken = '', googleOn = false, hadSession = false, justVerified = false;
 var twoFactorOn = false, tfaState = 'off', toastTimer;
@@ -79,8 +87,25 @@ function applyStatic() {
 
   $('expFormTitle').textContent = editId ? t('form.edit') : t('form.addExpense');
   $('eadd').textContent = editId ? t('form.saveEdit') : t('form.add');
+  if ($('catManageBtn')) $('catManageBtn').textContent = t(catManageMode ? 'cats.done' : 'cats.manage');
+  if ($('expSortLbl')) $('expSortLbl').textContent = t(expSort === 'amount' ? 'expenses.sortAmount' : 'expenses.sortNewest');
+  applyTheme(THEME);
   updateLoginTexts();
   renderTfa();
+}
+
+function applyTheme(mode) {
+  THEME = mode === 'light' || mode === 'dark' ? mode : 'auto';
+  if (THEME === 'auto') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = THEME;
+  try { localStorage.setItem('masrofy.theme', THEME) } catch (e) {}
+  var btn = $('themeBtn');
+  if (btn) {
+    btn.textContent = THEME === 'light' ? '☀️' : (THEME === 'dark' ? '🌙' : '🌗');
+    var lbl = t('theme.switch') + ' (' + t('theme.' + THEME) + ')';
+    btn.title = lbl;
+    btn.setAttribute('aria-label', lbl);
+  }
 }
 
 function updateLoginTexts() {
@@ -116,12 +141,41 @@ function showLerr(msg, ok) {
   el.className = ok ? 'ok' : '';
 }
 
-function toast(msg) {
+function toast(msg, actionLabel, onAction) {
   var el = $('toast');
-  el.textContent = msg;
+  el.innerHTML = '';
+  var sp = document.createElement('span');
+  sp.textContent = msg;
+  el.appendChild(sp);
+  if (actionLabel && onAction) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toast-undo';
+    btn.textContent = actionLabel;
+    btn.onclick = function () { el.hidden = true; clearTimeout(toastTimer); onAction() };
+    el.appendChild(btn);
+  }
   el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(function () { el.hidden = true }, 3500);
+  toastTimer = setTimeout(function () { el.hidden = true }, actionLabel ? 5000 : 3500);
+}
+
+function askConfirm(msg, okLabel) {
+  return new Promise(function (resolve) {
+    confirmRes = resolve;
+    $('confirmMsg').textContent = msg;
+    $('confirmOk').textContent = okLabel || t('confirm.delete');
+    $('confirmBack').hidden = false;
+    $('confirmDlg').hidden = false;
+    $('confirmCancel').focus();
+  });
+}
+function closeConfirm(val) {
+  if (!confirmRes) return;
+  var r = confirmRes; confirmRes = null;
+  $('confirmBack').hidden = true;
+  $('confirmDlg').hidden = true;
+  r(!!val);
 }
 
 function showVerify() { $('verify').hidden = false; $('login').hidden = true }
@@ -286,7 +340,7 @@ function renderCats(spent) {
     var p = spent ? tot[k] / spent * 100 : 0;
     var b = (D.budgets || []).filter(function (x) { return x.cat === k })[0];
     var over = b && tot[k] > b.limit;
-    return '<div class="cat"><div class="c-top">' +
+    return '<div class="cat clickable' + (catFilter === k ? ' on' : '') + '" data-fcat="' + esc(k) + '" role="button" tabindex="0"><div class="c-top">' +
       '<span><i class="c-dot" style="background:' + catColor(k) + '"></i>' + esc(tCat(k)) +
       (over ? ' <span class="badge">' + esc(t('cats.over')) + '</span>' : '') + '</span>' +
       '<span>' + money(tot[k]) + ' · ' + Math.round(p) + '%</span></div>' +
@@ -342,45 +396,116 @@ function renderIncomeEntries() {
 
 function filteredExpenses() {
   var q = ($('q').value || '').trim().toLowerCase();
-  if (!q) return D.expenses;
-  return D.expenses.filter(function (e) {
+  var out = D.expenses.filter(function (e) {
+    if (catFilter && e.cat !== catFilter) return false;
+    if (!q) return true;
     return (e.cat + ' ' + tCat(e.cat) + ' ' + e.note + ' ' + e.date + ' ' + (e.user || '')).toLowerCase().indexOf(q) >= 0;
   });
+  if (expSort === 'amount') {
+    out = out.slice().sort(function (a, b) { return b.amount - a.amount || b.id - a.id });
+  }
+  return out;
 }
 
+function dateLabel(d) {
+  var t0 = today();
+  if (d === t0) return t('expenses.today');
+  var dt = new Date(t0 + 'T00:00:00');
+  dt.setDate(dt.getDate() - 1);
+  var y = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+  return d === y ? t('expenses.yesterday') : d;
+}
+
+function renderExpFilter() {
+  var el = $('expCatFilter');
+  if (!el) return;
+  if (!D.expenses.length) { el.hidden = true; el.innerHTML = ''; return }
+  var seen = {}, cats = [];
+  D.expenses.forEach(function (e) { if (!seen[e.cat]) { seen[e.cat] = 1; cats.push(e.cat) } });
+  if (catFilter && !seen[catFilter]) catFilter = '';
+  if (cats.length < 2 && !catFilter) { el.hidden = true; el.innerHTML = ''; return }
+  el.hidden = false;
+  var html = '<button type="button" class="f-chip' + (!catFilter ? ' on' : '') + '" data-fcat="">' + esc(t('cats.filterClear')) + '</button>';
+  html += cats.map(function (c) {
+    return '<button type="button" class="f-chip' + (catFilter === c ? ' on' : '') + '" data-fcat="' + esc(c) + '">' + esc(tCat(c)) + '</button>';
+  }).join('');
+  el.innerHTML = html;
+}
+
+var ICO_EDIT = '<svg class="act-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+var ICO_DEL = '<svg class="act-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+
 function renderExpenses() {
+  if ($('repeatLast')) $('repeatLast').hidden = !D.expenses.length;
+  renderExpFilter();
   var list = filteredExpenses();
   $('expCount').textContent = list.length + (list.length !== D.expenses.length ? '/' + D.expenses.length : '');
-  $('list').innerHTML = list.length ? list.map(function (e) {
-    var who = e.user && D.members && D.members.length > 1 ? '<small>' + esc(e.user) + '</small>' : '';
-    return '<div class="item">' +
+  if ($('expTableHead')) $('expTableHead').hidden = !list.length;
+  if (!list.length) {
+    $('list').innerHTML = '<div class="empty">' + esc(D.expenses.length ? t('expenses.noResults') : t('expenses.empty')) + '</div>';
+    return;
+  }
+  var dayTotals = {};
+  if (expSort === 'newest') {
+    list.forEach(function (e) { dayTotals[e.date] = (dayTotals[e.date] || 0) + e.amount });
+  }
+  var lastDay = '', html = [];
+  list.forEach(function (e) {
+    if (expSort === 'newest' && e.date !== lastDay) {
+      lastDay = e.date;
+      html.push('<div class="date-sep"><span>' + esc(dateLabel(e.date)) + '</span><span>' + money(dayTotals[e.date]) + '</span></div>');
+    }
+    var who = e.user && D.members && D.members.length > 1 ? ' · ' + esc(e.user) : '';
+    html.push('<div class="item">' +
       '<div class="ico" style="background:' + catColor(e.cat) + '1a;color:' + catColor(e.cat) + '">' + icon(e.cat) + '</div>' +
-      '<div class="g"><b>' + esc(tCat(e.cat)) + (e.note ? ' — ' + esc(e.note) : '') + '</b>' +
-      '<small>' + esc(e.date) + '</small>' + who + '</div>' +
+      '<div class="g"><b class="e-cat">' + esc(tCat(e.cat)) + '</b>' +
+      '<span class="e-note">' + esc(e.note || '') + '</span>' +
+      '<small class="e-date">' + esc(e.date) + who + '</small></div>' +
       '<span class="amt">' + money(e.amount) + '</span>' +
       '<div class="acts">' +
-      '<button class="btn ghost sm" data-eedit="' + e.id + '" aria-label="' + esc(t('expenses.editAria')) + '">✏️</button>' +
-      '<button class="btn danger" data-edel="' + e.id + '" aria-label="' + esc(t('expenses.deleteAria')) + '">✕</button>' +
-      '</div></div>';
-  }).join('') : '<div class="empty">' + esc(D.expenses.length ? t('expenses.noResults') : t('expenses.empty')) + '</div>';
+      '<button class="btn ghost sm" type="button" data-eedit="' + e.id + '" aria-label="' + esc(t('expenses.editAria')) + '">' + ICO_EDIT + '</button>' +
+      '<button class="btn danger" type="button" data-edel="' + e.id + '" aria-label="' + esc(t('expenses.deleteAria')) + '">' + ICO_DEL + '</button>' +
+      '</div></div>');
+  });
+  $('list').innerHTML = html.join('');
+}
+
+function updateChartInfo(idx) {
+  var el = $('chartInfo');
+  if (!el) return;
+  if (!HISTORY.length || idx < 0 || idx >= HISTORY.length) {
+    el.textContent = t('chart.tapHint');
+    return;
+  }
+  chartActiveIdx = idx;
+  var cols = $('chart').querySelectorAll('.col');
+  for (var i = 0; i < cols.length; i++) cols[i].classList.toggle('on', i === idx);
+  var h = HISTORY[idx], total = h.spent + h.fixedTotal, net = h.income - total;
+  var label = h.month.slice(5) + '/' + h.month.slice(2, 4);
+  el.innerHTML = '<b>' + esc(label) + '</b>' +
+    '<span>' + esc(t('chart.incomeTitle', money(h.income))) + '</span>' +
+    '<span>' + esc(t('chart.spentTitle', money(total))) + '</span>' +
+    '<span class="' + (net < 0 ? 'neg' : 'pos') + '">' + esc(t('chart.net', money(net))) + '</span>';
 }
 
 function renderChart() {
-  if (!HISTORY.length) { $('chart').innerHTML = ''; return }
-  var max = 1;
+  if (!HISTORY.length) { $('chart').innerHTML = ''; updateChartInfo(-1); return }
+  var max = 1, nowIdx = -1;
   HISTORY.forEach(function (h) { max = Math.max(max, h.income, h.spent + h.fixedTotal) });
   var nowM = today().slice(0, 7);
-  $('chart').innerHTML = HISTORY.map(function (h) {
+  $('chart').innerHTML = HISTORY.map(function (h, idx) {
     var total = h.spent + h.fixedTotal;
     var sp = Math.max(3, Math.round(total / max * 100));
     var inc = Math.max(3, Math.round(h.income / max * 100));
     var over = total > h.income;
     var label = h.month.slice(5) + '/' + h.month.slice(2, 4);
-    return '<div class="col' + (h.month === nowM ? ' now' : '') + '"><div class="bars">' +
+    if (h.month === nowM) nowIdx = idx;
+    return '<div class="col' + (h.month === nowM ? ' now' : '') + '" data-cidx="' + idx + '" tabindex="0" role="button" aria-label="' + esc(label + ' ' + t('chart.spentTitle', money(total))) + '"><div class="bars">' +
       '<div class="b inc" style="height:' + inc + '%" title="' + esc(t('chart.incomeTitle', money(h.income))) + '"></div>' +
       '<div class="b sp' + (over ? ' over' : '') + '" style="height:' + sp + '%" title="' + esc(t('chart.spentTitle', money(total))) + '"></div>' +
       '</div><small>' + esc(label) + '</small></div>';
   }).join('');
+  updateChartInfo(nowIdx >= 0 ? nowIdx : HISTORY.length - 1);
 }
 
 function renderFamily(f) {
@@ -393,12 +518,19 @@ function renderFamily(f) {
 
 function renderChips() {
   var html = CATS.map(function (c) {
-    return '<button type="button" class="chip' + (c === catSel ? ' on' : '') + '" data-chip="' + esc(c) + '" role="option" aria-selected="' + (c === catSel) + '">' +
+    var chip = '<button type="button" class="chip' + (c === catSel ? ' on' : '') + '" data-chip="' + esc(c) + '" role="option" aria-selected="' + (c === catSel) + '">' +
       '<span class="dot" style="background:' + catColor(c) + '"></span>' + esc(tCat(c)) + '</button>';
+    if (!catManageMode) return chip;
+    return '<span class="chip-wrap">' + chip +
+      '<button type="button" class="chip-x" data-cdel="' + esc(c) + '" aria-label="' + esc(t('cats.remove')) + '">✕</button></span>';
   }).join('');
   html += '<button type="button" class="chip chip-add" id="catAdd" aria-label="' + esc(t('cats.new')) + '" title="' + esc(t('cats.new')) + '">＋</button>';
   $('catChips').innerHTML = html;
   $('ecat').value = catSel;
+  if ($('catManageBtn')) {
+    $('catManageBtn').classList.toggle('on', catManageMode);
+    $('catManageBtn').textContent = t(catManageMode ? 'cats.done' : 'cats.manage');
+  }
 }
 
 function syncCats() {
@@ -485,6 +617,7 @@ async function saveCat() {
   } catch (e) { $('catErr').textContent = e.message || t('api.error') }
 }
 async function removeCat(name) {
+  if (!(await askConfirm(t('cats.deleteAsk', tCat(name))))) return;
   try {
     await api('/categories?name=' + encodeURIComponent(name), { method: 'DELETE' });
     var i = CATS.indexOf(name);
@@ -516,10 +649,30 @@ $('q').oninput = renderExpenses;
 
 $('catChips').addEventListener('click', function (ev) {
   if (Date.now() < suppressUntil) return;
+  var del = ev.target.closest('[data-cdel]');
+  if (del) { removeCat(del.dataset.cdel); return }
   if (ev.target.closest('#catAdd')) { openCatAdd(); return }
   var t2 = ev.target.closest('[data-chip]');
   if (!t2) return;
+  if (catManageMode) { startEditCat(t2.dataset.chip); return }
   catSel = t2.dataset.chip;
+  renderChips();
+});
+$('catChips').addEventListener('keydown', function (ev) {
+  if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight' || !CATS.length) return;
+  var chip = ev.target.closest('[data-chip]');
+  if (!chip) return;
+  ev.preventDefault();
+  var dir = (ev.key === 'ArrowRight' ? 1 : -1) * (LANG === 'ar' ? -1 : 1);
+  var idx = CATS.indexOf(chip.dataset.chip);
+  var next = CATS[(idx + dir + CATS.length) % CATS.length];
+  catSel = next;
+  renderChips();
+  var nextEl = $('catChips').querySelector('[data-chip="' + CSS.escape(next) + '"]');
+  if (nextEl) nextEl.focus();
+});
+$('catManageBtn').addEventListener('click', function () {
+  catManageMode = !catManageMode;
   renderChips();
 });
 
@@ -585,7 +738,86 @@ $('catMenuBack').addEventListener('click', function () {
   if (Date.now() < suppressUntil) return;
   closeCatMenu();
 });
-document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') closeCatMenu() });
+document.addEventListener('keydown', function (ev) {
+  if (ev.key === 'Escape') { closeCatMenu(); closeConfirm(false); return }
+  var tag = ev.target && ev.target.tagName;
+  var typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+  if (typing || !$('login').hidden || !$('confirmDlg').hidden) return;
+  if (ev.key === '/') { ev.preventDefault(); $('q').focus(); $('q').select() }
+  else if (ev.key === 'n' || ev.key === 'N') { ev.preventDefault(); $('eamt').focus() }
+});
+$('confirmOk').onclick = function () { closeConfirm(true) };
+$('confirmCancel').onclick = function () { closeConfirm(false) };
+$('confirmBack').onclick = function () { closeConfirm(false) };
+$('themeBtn').onclick = function () {
+  var next = THEME === 'auto' ? 'light' : (THEME === 'light' ? 'dark' : 'auto');
+  applyTheme(next);
+};
+$('quickAmts').addEventListener('click', function (ev) {
+  var q = ev.target.closest('[data-qamt]');
+  if (q) {
+    var cur = Math.max(+$('eamt').value || 0, 0);
+    $('eamt').value = cur + (+q.dataset.qamt);
+    $('eamt').focus();
+    return;
+  }
+  if (ev.target.closest('#repeatLast') && D.expenses.length) {
+    var last = D.expenses[0];
+    catSel = last.cat;
+    if (CATS.indexOf(last.cat) < 0) CATS.push(last.cat);
+    renderChips();
+    $('eamt').value = last.amount;
+    $('enote').value = last.note || '';
+    $('eamt').focus();
+  }
+});
+['eamt', 'enote'].forEach(function (id) {
+  $(id).addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') { ev.preventDefault(); $('eadd').click() }
+  });
+});
+$('expSort').onclick = function () {
+  expSort = expSort === 'newest' ? 'amount' : 'newest';
+  $('expSortLbl').textContent = t(expSort === 'amount' ? 'expenses.sortAmount' : 'expenses.sortNewest');
+  renderExpenses();
+};
+function toggleCatFilter(c) {
+  catFilter = (catFilter === c) ? '' : c;
+  renderCats(D.expenses.reduce(function (a, e) { return a + e.amount }, 0));
+  renderExpenses();
+}
+$('expCatFilter').addEventListener('click', function (ev) {
+  var b = ev.target.closest('[data-fcat]');
+  if (!b) return;
+  catFilter = b.dataset.fcat;
+  renderCats(D.expenses.reduce(function (a, e) { return a + e.amount }, 0));
+  renderExpenses();
+});
+$('cats').addEventListener('click', function (ev) {
+  var row = ev.target.closest('[data-fcat]');
+  if (!row) return;
+  toggleCatFilter(row.dataset.fcat);
+  if (window.innerWidth < 900) $('expenses').scrollIntoView({ block: 'start', behavior: 'smooth' });
+});
+$('cats').addEventListener('keydown', function (ev) {
+  if (ev.key !== 'Enter' && ev.key !== ' ') return;
+  var row = ev.target.closest('[data-fcat]');
+  if (!row) return;
+  ev.preventDefault();
+  toggleCatFilter(row.dataset.fcat);
+});
+$('chart').addEventListener('click', function (ev) {
+  var col = ev.target.closest('[data-cidx]');
+  if (col) updateChartInfo(+col.dataset.cidx);
+});
+$('chart').addEventListener('mouseover', function (ev) {
+  var col = ev.target.closest('[data-cidx]');
+  if (col) updateChartInfo(+col.dataset.cidx);
+});
+$('chart').addEventListener('focusin', function (ev) {
+  var col = ev.target.closest('[data-cidx]');
+  if (col) updateChartInfo(+col.dataset.cidx);
+});
 $('catAddSave').onclick = saveCat;
 $('catAddCancel').onclick = closeCatAdd;
 $('catNew').addEventListener('keydown', function (ev) {
@@ -698,29 +930,44 @@ $('xJson').onclick = function () {
 };
 
 document.addEventListener('click', async function (ev) {
-  var el = ev.target;
-  if (!el.dataset) return;
-  if (el.dataset.edel) {
-    if (!confirm(t('expenses.deleteAsk'))) return;
-    await api('/expenses/' + el.dataset.edel, { method: 'DELETE' });
-    if (editId === +el.dataset.edel) cancelEdit();
+  var edel = ev.target.closest('[data-edel]');
+  if (edel) {
+    var id = +edel.dataset.edel;
+    var item = D.expenses.filter(function (x) { return x.id === id })[0];
+    if (!(await askConfirm(t('expenses.deleteAsk')))) return;
+    await api('/expenses/' + id, { method: 'DELETE' });
+    if (editId === id) cancelEdit();
     await load();
+    if (item) {
+      toast(t('toast.deleted'), t('toast.undo'), async function () {
+        try {
+          await post('/expenses', { amount: item.amount, cat: item.cat, date: item.date, note: item.note || '' });
+          await load();
+        } catch (e) {}
+      });
+    }
+    return;
   }
-  if (el.dataset.fdel) {
-    if (!confirm(t('fixed.deleteAsk'))) return;
-    await api('/fixed/' + el.dataset.fdel, { method: 'DELETE' });
+  var fdel = ev.target.closest('[data-fdel]');
+  if (fdel) {
+    if (!(await askConfirm(t('fixed.deleteAsk')))) return;
+    await api('/fixed/' + fdel.dataset.fdel, { method: 'DELETE' });
     await load();
+    return;
   }
-  if (el.dataset.idel) {
-    if (!confirm(t('income.deleteAsk'))) return;
-    await api('/income/' + el.dataset.idel, { method: 'DELETE' });
+  var idel = ev.target.closest('[data-idel]');
+  if (idel) {
+    if (!(await askConfirm(t('income.deleteAsk')))) return;
+    await api('/income/' + idel.dataset.idel, { method: 'DELETE' });
     await load();
+    return;
   }
-  if (el.dataset.eedit) {
-    var id = +el.dataset.eedit;
-    var e = D.expenses.filter(function (x) { return x.id === id })[0];
+  var eedit = ev.target.closest('[data-eedit]');
+  if (eedit) {
+    var eid = +eedit.dataset.eedit;
+    var e = D.expenses.filter(function (x) { return x.id === eid })[0];
     if (!e) return;
-    editId = id;
+    editId = eid;
     $('expFormTitle').textContent = t('form.edit');
     $('eadd').textContent = t('form.saveEdit');
     $('ecancel').hidden = false;
@@ -955,7 +1202,7 @@ $('tfaDisableBtn').onclick = async function () {
   } catch (e) { tfaMsg(e.message) }
 };
 $('logoutAll').onclick = async function () {
-  if (!confirm(t('settings.logoutAllHint'))) return;
+  if (!(await askConfirm(t('settings.logoutAllHint'), t('confirm.yes')))) return;
   try {
     await post('/logout-all');
     hadSession = false;
@@ -974,17 +1221,57 @@ $('logoutAll').onclick = async function () {
   b.addEventListener('click', function () { setLang(LANG === 'ar' ? 'en' : 'ar') });
 });
 
-/* FAB + nav */
+/* FAB + nav + collapsible mobile cards */
 $('fab').onclick = function () {
   $('add').scrollIntoView({ block: 'start', behavior: 'smooth' });
   setTimeout(function () { $('eamt').focus() }, 400);
 };
-[].slice.call(document.querySelectorAll('[data-nav]')).forEach(function (a) {
+function setNavActive(href) {
+  document.querySelectorAll('[data-nav], .top-nav a').forEach(function (x) {
+    x.classList.toggle('on', x.getAttribute('href') === href);
+  });
+}
+[].slice.call(document.querySelectorAll('[data-nav], .top-nav a')).forEach(function (a) {
   a.addEventListener('click', function () {
-    document.querySelectorAll('[data-nav]').forEach(function (x) { x.classList.remove('on') });
-    a.classList.add('on');
+    var href = a.getAttribute('href');
+    setNavActive(href);
+    if (href === '#budgetSec') $('budgetSec').classList.remove('folded');
   });
 });
+[].slice.call(document.querySelectorAll('[data-fold]')).forEach(function (b) {
+  var sec = $(b.dataset.fold);
+  if (!sec) return;
+  if (b.dataset.fold !== 'budgetSec') {
+    sec.classList.add('folded');
+    b.setAttribute('aria-expanded', 'false');
+  }
+  b.addEventListener('click', function () {
+    var folded = sec.classList.toggle('folded');
+    b.setAttribute('aria-expanded', String(!folded));
+  });
+});
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(function (entries) {
+    entries.forEach(function (ent) {
+      $('fab').classList.toggle('fab-hidden', ent.isIntersecting);
+    });
+  }, { threshold: 0.15 }).observe($('add'));
+
+  var navSecs = ['#main', '#budgetSec', '#expenses', '#settings'];
+  new IntersectionObserver(function (entries) {
+    entries.forEach(function (ent) {
+      if (ent.isIntersecting) setNavActive('#main');
+    });
+  }, { rootMargin: '-35% 0px -55% 0px', threshold: 0 }).observe($('hero'));
+  navSecs.slice(1).forEach(function (sel) {
+    var el = document.querySelector(sel);
+    if (el) new IntersectionObserver(function (entries) {
+      entries.forEach(function (ent) {
+        if (ent.isIntersecting) setNavActive(sel);
+      });
+    }, { rootMargin: '-35% 0px -55% 0px', threshold: 0 }).observe(el);
+  });
+}
 
 /* PWA */
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
@@ -1015,4 +1302,5 @@ function init() {
     }
   });
 }
+if (THEME !== 'auto') document.documentElement.dataset.theme = THEME;
 loadLoc().then(init).catch(function () { init() });
