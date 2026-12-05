@@ -1235,7 +1235,11 @@ function setNavActive(href) {
   a.addEventListener('click', function () {
     var href = a.getAttribute('href');
     setNavActive(href);
-    if (href === '#budgetSec') $('budgetSec').classList.remove('folded');
+    if (href === '#budgetSec') {
+      $('budgetSec').classList.remove('folded');
+      var fb = $('budgetSec').querySelector('[data-fold]');
+      if (fb) fb.setAttribute('aria-expanded', 'true');
+    }
   });
 });
 [].slice.call(document.querySelectorAll('[data-fold]')).forEach(function (b) {
@@ -1245,10 +1249,18 @@ function setNavActive(href) {
     sec.classList.add('folded');
     b.setAttribute('aria-expanded', 'false');
   }
-  b.addEventListener('click', function () {
+  function toggleFold() {
     var folded = sec.classList.toggle('folded');
     b.setAttribute('aria-expanded', String(!folded));
-  });
+  }
+  var hdr = sec.querySelector('h2');
+  if (hdr) {
+    hdr.addEventListener('click', function (ev) {
+      if (ev.target.closest('[data-fold]')) return;
+      toggleFold();
+    });
+  }
+  b.addEventListener('click', toggleFold);
 });
 if ('IntersectionObserver' in window) {
   new IntersectionObserver(function (entries) {
