@@ -194,50 +194,52 @@
                     <h2><span data-i18n="cats.title">فلوسك راحت فين</span><span class="hint" id="catsHint"></span></h2>
                     <div id="cats"></div>
                 </section>
-
-                <!-- Budgets -->
-                <section class="card collapsible-mobile" id="budgetSec">
-                    <h2><span data-i18n="budgets.title">حدود التصنيفات</span><span class="hint-acts"><span class="hint" data-i18n="budgets.hint">تنبيه عند التجاوز</span><button type="button" class="fold-btn" data-fold="budgetSec" aria-expanded="true" aria-label="Toggle">▾</button></span></h2>
-                    <div class="sec-body">
-                        <div class="budget-grid" id="budgetRows"></div>
-                        <div class="form-actions">
-                            <button id="bSave" class="btn soft" data-i18n="budgets.save">حفظ الحدود</button>
-                            <button id="bClear" class="btn ghost" data-i18n="budgets.clear">مسح الكل</button>
-                        </div>
-                        <p class="ok-msg" id="bMsg" role="status"></p>
-                    </div>
-                </section>
-
-                <!-- Fixed -->
-                <section class="card collapsible-mobile" id="fixedSec">
-                    <h2><span data-i18n="fixed.title">التزامات ثابتة</span><span class="hint-acts"><span class="hint" data-i18n="fixed.hint">إيجار · أقساط · اشتراكات</span><button type="button" class="fold-btn" data-fold="fixedSec" aria-expanded="true" aria-label="Toggle">▾</button></span></h2>
-                    <div class="sec-body">
-                        <div class="row">
-                            <div class="field"><label for="fname" data-i18n="fixed.name">الاسم</label><input id="fname" data-i18n-ph="fixed.namePh" placeholder="مثال: إيجار"></div>
-                            <div class="field"><label for="famt" data-i18n="fixed.amount">المبلغ</label><input type="number" id="famt" min="0" inputmode="decimal" placeholder="0"></div>
-                            <div class="field"><label for="fday" data-i18n="fixed.day">يوم الاستحقاق</label><input type="number" id="fday" min="1" max="31" inputmode="numeric" placeholder="1"></div>
-                        </div>
-                        <div class="form-actions"><button id="fadd" class="btn soft" data-i18n="fixed.add">إضافة التزام</button></div>
-                        <div class="sep"></div>
-                        <div id="fixedList"></div>
-                    </div>
-                </section>
-
-                <!-- Extra income -->
-                <section class="card collapsible-mobile" id="incomeSec">
-                    <h2><span data-i18n="income.title">دخل إضافي</span><span class="hint-acts"><span class="hint" data-i18n="income.hint">مكافآت · شغل إضافي</span><button type="button" class="fold-btn" data-fold="incomeSec" aria-expanded="true" aria-label="Toggle">▾</button></span></h2>
-                    <div class="sec-body">
-                        <div class="row">
-                            <div class="field"><label for="iAmt" data-i18n="fixed.amount">المبلغ</label><input type="number" id="iAmt" min="0" inputmode="decimal" placeholder="0"></div>
-                            <div class="field"><label for="iDate" data-i18n="form.date">التاريخ</label><input type="date" id="iDate"></div>
-                            <div class="field"><label for="iNote" data-i18n="form.note">ملاحظة</label><input id="iNote" data-i18n-ph="form.optional" placeholder="اختياري"></div>
-                        </div>
-                        <div class="form-actions"><button id="iAdd" class="btn soft" data-i18n="income.add">إضافة دخل</button></div>
-                        <div class="sep"></div>
-                        <div id="incomeList"></div>
-                    </div>
-                </section>
             </div>
+        </div>
+
+        <div class="plan-cols" id="planCols">
+            <!-- Budgets -->
+            <section class="card collapsible-mobile" id="budgetSec">
+                <h2><span data-i18n="budgets.title">حدود التصنيفات</span><span class="hint-acts"><span class="hint" data-i18n="budgets.hint">تنبيه عند التجاوز</span><button type="button" class="fold-btn" data-fold="budgetSec" aria-expanded="true" aria-label="Toggle">▾</button></span></h2>
+                <div class="sec-body">
+                    <div class="budget-grid" id="budgetRows"></div>
+                    <div class="form-actions">
+                        <button id="bSave" class="btn soft" data-i18n="budgets.save">حفظ الحدود</button>
+                        <button id="bClear" class="btn ghost" data-i18n="budgets.clear">مسح الكل</button>
+                    </div>
+                    <p class="ok-msg" id="bMsg" role="status"></p>
+                </div>
+            </section>
+
+            <!-- Fixed -->
+            <section class="card collapsible-mobile" id="fixedSec">
+                <h2><span data-i18n="fixed.title">التزامات ثابتة</span><span class="hint-acts"><span class="hint" data-i18n="fixed.hint">إيجار · أقساط · اشتراكات</span><button type="button" class="fold-btn" data-fold="fixedSec" aria-expanded="true" aria-label="Toggle">▾</button></span></h2>
+                <div class="sec-body">
+                    <div class="row">
+                        <div class="field"><label for="fname" data-i18n="fixed.name">الاسم</label><input id="fname" data-i18n-ph="fixed.namePh" placeholder="مثال: إيجار"></div>
+                        <div class="field"><label for="famt" data-i18n="fixed.amount">المبلغ</label><input type="number" id="famt" min="0" inputmode="decimal" placeholder="0"></div>
+                        <div class="field"><label for="fday" data-i18n="fixed.day">يوم الاستحقاق</label><input type="number" id="fday" min="1" max="31" inputmode="numeric" placeholder="1"></div>
+                    </div>
+                    <div class="form-actions"><button id="fadd" class="btn soft" data-i18n="fixed.add">إضافة التزام</button></div>
+                    <div class="sep"></div>
+                    <div id="fixedList"></div>
+                </div>
+            </section>
+
+            <!-- Extra income -->
+            <section class="card collapsible-mobile" id="incomeSec">
+                <h2><span data-i18n="income.title">دخل إضافي</span><span class="hint-acts"><span class="hint" data-i18n="income.hint">مكافآت · شغل إضافي</span><button type="button" class="fold-btn" data-fold="incomeSec" aria-expanded="true" aria-label="Toggle">▾</button></span></h2>
+                <div class="sec-body">
+                    <div class="row">
+                        <div class="field"><label for="iAmt" data-i18n="fixed.amount">المبلغ</label><input type="number" id="iAmt" min="0" inputmode="decimal" placeholder="0"></div>
+                        <div class="field"><label for="iDate" data-i18n="form.date">التاريخ</label><input type="date" id="iDate"></div>
+                        <div class="field"><label for="iNote" data-i18n="form.note">ملاحظة</label><input id="iNote" data-i18n-ph="form.optional" placeholder="اختياري"></div>
+                    </div>
+                    <div class="form-actions"><button id="iAdd" class="btn soft" data-i18n="income.add">إضافة دخل</button></div>
+                    <div class="sep"></div>
+                    <div id="incomeList"></div>
+                </div>
+            </section>
         </div>
 
         <!-- Settings -->

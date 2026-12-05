@@ -171,11 +171,12 @@ a {
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 8px 12px;
-    padding: 6px 2px 14px;
+    padding: 8px 4px 12px;
     position: sticky;
     top: 0;
     z-index: 5;
-    background: linear-gradient(var(--bg) 70%,transparent);
+    background: color-mix(in srgb,var(--bg) 88%,transparent);
+    backdrop-filter: blur(12px);
 }
 
 .brand {
@@ -1681,7 +1682,8 @@ details.sec {
 }
 
 .dash-cols,
-.dash-col {
+.dash-col,
+.plan-cols {
     display: contents
 }
 
@@ -2101,6 +2103,7 @@ details.sec {
             "hero stats"
             "tip tip"
             "cols cols"
+            "plan plan"
             "settings settings"
             "credit credit";
         gap: 16px 18px;
@@ -2150,7 +2153,7 @@ details.sec {
         display: grid;
         grid-template-columns: minmax(0,1.35fr) minmax(0,1fr);
         gap: 16px 18px;
-        align-items: start
+        align-items: stretch
     }
 
     .dash-col {
@@ -2164,6 +2167,40 @@ details.sec {
             margin-bottom: 0
         }
 
+        .dash-main > #expenses,
+        .dash-side > #breakdownSec {
+            flex: 1
+        }
+
+    .plan-cols {
+        grid-area: plan;
+        display: grid;
+        grid-template-columns: repeat(2,minmax(0,1fr));
+        gap: 16px 18px;
+        align-items: stretch
+    }
+
+        .plan-cols > .card {
+            margin-bottom: 0;
+            display: flex;
+            flex-direction: column
+        }
+
+        .plan-cols .sec-body {
+            flex: 1;
+            display: flex;
+            flex-direction: column
+        }
+
+        .plan-cols #budgetSec {
+            grid-column: 1 / -1
+        }
+
+            .plan-cols #budgetSec .form-actions {
+                margin-top: auto;
+                padding-top: 12px
+            }
+
     #settings {
         grid-area: settings
     }
@@ -2174,7 +2211,7 @@ details.sec {
 
     .exp-thead {
         display: grid;
-        grid-template-columns: 36px minmax(88px,.85fr) minmax(80px,1.25fr) 104px minmax(80px,auto) 78px;
+        grid-template-columns: 36px minmax(122px,.95fr) minmax(80px,1.25fr) 92px minmax(80px,auto) 74px;
         gap: 10px;
         align-items: center;
         padding: 6px 4px 8px;
@@ -2197,7 +2234,7 @@ details.sec {
 
     #list .item {
         display: grid;
-        grid-template-columns: 36px minmax(88px,.85fr) minmax(80px,1.25fr) 104px minmax(80px,auto) 78px;
+        grid-template-columns: 36px minmax(122px,.95fr) minmax(80px,1.25fr) 92px minmax(80px,auto) 74px;
         gap: 10px;
         align-items: center
     }
@@ -2259,6 +2296,18 @@ details.sec {
     :root {
         --wrap-w: 1120px
     }
+
+    .plan-cols {
+        grid-template-columns: repeat(3,minmax(0,1fr))
+    }
+
+        .plan-cols #budgetSec {
+            grid-column: auto
+        }
+
+        .plan-cols .budget-grid {
+            grid-template-columns: repeat(2,minmax(0,1fr))
+        }
 
     .hero .h-row {
         grid-template-columns: repeat(auto-fit,minmax(180px,1fr))

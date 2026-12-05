@@ -33,7 +33,7 @@ builder.Services.AddScoped<EmailService>();
 
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
-    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
     o.KnownNetworks.Clear();
     o.KnownProxies.Clear();
 });
@@ -112,6 +112,17 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.UseForwardedHeaders();
+// Ensure Google OAuth uses https:// on public hosts even if a reverse proxy omits X-Forwarded-Proto
+app.Use(async (ctx, next) =>
+{
+    if (ctx.Request.Path.StartsWithSegments("/auth/google") &&
+        string.Equals(ctx.Request.Scheme, "http", StringComparison.OrdinalIgnoreCase) &&
+        !IsLocalHost(ctx.Request.Host.Host))
+    {
+        ctx.Request.Scheme = "https";
+    }
+    await next();
+});
 app.UseExceptionHandler(a => a.Run(async ctx =>
 {
     var ex = ctx.Features.Get<IExceptionHandlerFeature>()?.Error;
@@ -243,5 +254,9 @@ static bool RefererMatches(string referer, string host)
     return Uri.TryCreate(referer, UriKind.Absolute, out var u) &&
            string.Equals(u.Authority, host, StringComparison.OrdinalIgnoreCase);
 }
+
+static bool IsLocalHost(string host) =>
+    string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase) ||
+    host == "127.0.0.1" || host == "::1";
 
 public partial class Program;
