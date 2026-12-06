@@ -71,6 +71,20 @@
         </div>
     </div>
 
+    <div id="monthPopBack" class="month-pop-back" hidden></div>
+    <div id="monthPop" class="month-pop" role="dialog" aria-modal="false" data-i18n-aria="cal.pickMonthYear" aria-label="تغيير الشهر والسنة" hidden>
+        <div class="mp-pop-head">
+            <button type="button" class="icon-btn sm-btn" id="mpYearPrev" data-i18n-aria="cal.yearPrev" aria-label="السنة السابقة">‹</button>
+            <b id="mpYearVal">2026</b>
+            <button type="button" class="icon-btn sm-btn" id="mpYearNext" data-i18n-aria="cal.yearNext" aria-label="السنة التالية">›</button>
+        </div>
+        <div class="mp-pop-months" id="mpMonthsGrid"></div>
+        <div class="mp-pop-foot">
+            <button type="button" class="btn soft sm" id="mpTodayBtn" data-i18n="cal.today">اليوم</button>
+            <button type="button" class="btn ghost sm" id="mpJumpCal" data-i18n="cal.jumpCalendar">عرض التقويم الكامل</button>
+        </div>
+    </div>
+
     <main class="wrap" id="main">
 
         <!-- Header -->
@@ -81,12 +95,13 @@
                     <h1 data-i18n="app.title">مصاريفي</h1>
                     <div class="greet-row">
                         <small id="greeting" data-i18n="header.greeting">لوحة الشهر</small>
-                        <span id="userName" class="user-pill" hidden></span>
+                        <a href="#settings" id="userName" class="user-pill" hidden><span class="user-ava" id="userAva" aria-hidden="true"></span><span class="user-txt" id="userNameTxt"></span></a>
                     </div>
                 </div>
             </div>
             <nav class="top-nav" data-i18n-aria="nav.topAria" aria-label="أقسام الصفحة">
                 <a href="#main" data-i18n="nav.home">الرئيسية</a>
+                <a href="#calendarSec" data-i18n="nav.calendar">التقويم</a>
                 <a href="#expenses" data-i18n="nav.expenses">المصاريف</a>
                 <a href="#budgetSec" data-i18n="nav.plan">التخطيط</a>
                 <a href="#settings" data-i18n="nav.settings">إعدادات</a>
@@ -94,9 +109,14 @@
             <div class="actions">
                 <button class="icon-btn theme-btn" id="themeBtn" type="button" data-i18n-aria="theme.switch" data-i18n-title="theme.switch" aria-label="تغيير المظهر" title="تغيير المظهر">🌗</button>
                 <button class="icon-btn lang-toggle langToggle" data-i18n-aria="lang.switch" aria-label="تغيير اللغة" title="تغيير اللغة">EN</button>
-                <div class="month-pill">
-                    <label for="month">📅</label>
-                    <input type="month" id="month" data-i18n-aria="header.monthAria" aria-label="اختيار الشهر">
+                <div class="month-pill" id="monthPillWrap">
+                    <button type="button" class="mp-step" id="mpPrev" data-i18n-aria="cal.prevMonth" data-i18n-title="cal.prevMonth" aria-label="الشهر السابق">‹</button>
+                    <button type="button" class="mp-trigger" id="mpTrigger" aria-expanded="false" aria-haspopup="dialog" data-i18n-aria="header.monthAria" aria-label="اختيار الشهر">
+                        <span class="mp-ico" aria-hidden="true">📅</span>
+                        <span class="mp-label" id="mpLabel"></span>
+                    </button>
+                    <button type="button" class="mp-step" id="mpNext" data-i18n-aria="cal.nextMonth" data-i18n-title="cal.nextMonth" aria-label="الشهر التالي">›</button>
+                    <input type="hidden" id="month">
                 </div>
                 <button class="icon-btn" id="logout" data-i18n-title="header.logoutTitle" data-i18n-aria="header.logout" title="خروج" aria-label="تسجيل الخروج">⎋</button>
             </div>
@@ -104,14 +124,28 @@
 
         <!-- Hero summary -->
         <section class="hero" id="hero" data-i18n-aria="hero.aria" aria-label="ملخص الشهر">
-            <p class="h-label" id="heroLabel">المتاح للصرف</p>
+            <div class="h-top">
+                <p class="h-label" id="heroLabel">المتاح للصرف</p>
+                <div class="h-badges">
+                    <span class="h-user" id="heroUser" hidden></span>
+                    <span class="h-status" id="heroStatus" hidden></span>
+                </div>
+            </div>
             <p class="h-main" id="heroMain">—<span id="heroCur"></span></p>
             <div class="h-row">
                 <div class="h-cell"><small data-i18n="hero.spent">المصروف</small><b id="hSpent">—</b></div>
                 <div class="h-cell"><small data-i18n="hero.expected">التوفير المتوقع</small><b id="hSaved">—</b></div>
             </div>
-            <div class="progress" aria-hidden="true"><i id="hBar" style="width:0%"></i></div>
-            <div class="p-label"><span id="hBarL">0% من الدخل</span><span id="hDay"></span></div>
+            <div class="progress progress-multi" aria-hidden="true"><i id="hBarFixed" class="seg-fixed" style="width:0%"></i><i id="hBar" class="seg-spent" style="width:0%"></i></div>
+            <div class="p-label">
+                <span id="hBarL">0% من الدخل</span>
+                <span class="h-segs">
+                    <span><i class="h-dot fixed"></i><span data-i18n="hero.segFixed">التزامات</span></span>
+                    <span><i class="h-dot spent"></i><span data-i18n="hero.segSpent">مصروفات</span></span>
+                    <span><i class="h-dot left"></i><span data-i18n="hero.segLeft">متاح</span></span>
+                </span>
+                <span id="hDay"></span>
+            </div>
         </section>
 
         <!-- Tip -->
@@ -119,6 +153,62 @@
 
         <!-- Stats -->
         <div class="grid" id="stats" aria-live="polite"></div>
+
+        <!-- Advanced Calendar -->
+        <section class="card cal-sec" id="calendarSec" data-i18n-aria="cal.aria" aria-label="تقويم المصاريف والالتزامات الشهري">
+            <div class="cal-head">
+                <div class="cal-title-group">
+                    <h2>
+                        <span data-i18n="cal.title">التقويم المالي</span>
+                        <span class="cal-selected-pill" id="calSelectedPill"></span>
+                    </h2>
+                    <div class="cal-month-nav">
+                        <button type="button" class="cal-nav-btn" id="calPrevMonth" data-i18n-aria="cal.prevMonth" data-i18n-title="cal.prevMonth" aria-label="الشهر السابق">‹</button>
+                        <button type="button" class="cal-month-btn" id="calMonthPickBtn" aria-haspopup="dialog" data-i18n-title="cal.pickMonthYear">
+                            <span id="calMonthTitle"></span>
+                            <span class="cal-caret" aria-hidden="true">▾</span>
+                        </button>
+                        <button type="button" class="cal-nav-btn" id="calNextMonth" data-i18n-aria="cal.nextMonth" data-i18n-title="cal.nextMonth" aria-label="الشهر التالي">›</button>
+                        <button type="button" class="cal-today-btn" id="calTodayBtn" data-i18n="cal.today">اليوم</button>
+                    </div>
+                </div>
+                <div class="cal-controls-right">
+                    <div class="cal-layers" id="calLayers" role="group">
+                        <button type="button" class="cal-lbtn on" data-callayer="all" data-i18n="cal.layerAll">الكل</button>
+                        <button type="button" class="cal-lbtn" data-callayer="expenses" data-i18n="cal.layerExp">مصاريف</button>
+                        <button type="button" class="cal-lbtn" data-callayer="fixed" data-i18n="cal.layerFixed">التزامات</button>
+                        <button type="button" class="cal-lbtn" data-callayer="income" data-i18n="cal.layerInc">دخل</button>
+                    </div>
+                    <div class="cal-view-switch" role="tablist">
+                        <button type="button" class="cal-vbtn on" id="calViewMonthBtn" data-calview="month" role="tab" aria-selected="true" data-i18n="cal.viewMonth">شهري</button>
+                        <button type="button" class="cal-vbtn" id="calViewWeekBtn" data-calview="week" role="tab" aria-selected="false" data-i18n="cal.viewWeek">أسبوعي</button>
+                        <button type="button" class="cal-vbtn" id="calViewAgendaBtn" data-calview="agenda" role="tab" aria-selected="false" data-i18n="cal.viewAgenda">جدول اليوميات</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="cal-summary" id="calSummary"></div>
+
+            <div class="cal-body" id="calBody">
+                <div class="cal-grid-pane">
+                    <div id="calGridView">
+                        <div class="cal-weekdays" id="calWeekdays" aria-hidden="true"></div>
+                        <div class="cal-grid" id="calGrid" role="grid"></div>
+                        <div class="cal-legend">
+                            <span><i class="lg-dot exp"></i><span data-i18n="cal.legendExp">مصروف</span></span>
+                            <span><i class="lg-dot inc"></i><span data-i18n="cal.legendInc">دخل</span></span>
+                            <span><i class="lg-dot due"></i><span data-i18n="cal.legendDue">التزام</span></span>
+                            <span><i class="lg-dot paid"></i><span data-i18n="cal.legendPaid">مسدد</span></span>
+                            <span><i class="lg-dot high"></i><span data-i18n="cal.legendHigh">صرف مرتفع</span></span>
+                        </div>
+                    </div>
+                    <div id="calWeekView" class="cal-week-view" hidden></div>
+                    <div id="calAgendaView" class="cal-agenda" hidden></div>
+                </div>
+
+                <aside class="cal-day-panel" id="calDayPanel" aria-live="polite"></aside>
+            </div>
+        </section>
 
         <div class="dash-cols">
             <div class="dash-col dash-main">
@@ -192,6 +282,7 @@
                 <!-- Breakdown -->
                 <section class="card" id="breakdownSec">
                     <h2><span data-i18n="cats.title">فلوسك راحت فين</span><span class="hint" id="catsHint"></span></h2>
+                    <div id="catsDonut" class="cats-donut" hidden></div>
                     <div id="cats"></div>
                 </section>
             </div>
@@ -356,6 +447,7 @@
     <nav class="bnav" data-i18n-aria="nav.aria" aria-label="تنقل سريع">
         <div class="inner">
             <a href="#main" class="on" data-nav><span class="n-ico">🏠</span><span data-i18n="nav.home">الرئيسية</span></a>
+            <a href="#calendarSec" data-nav><span class="n-ico">📅</span><span data-i18n="nav.calendar">التقويم</span></a>
             <a href="#budgetSec" data-nav><span class="n-ico">📊</span><span data-i18n="nav.plan">التخطيط</span></a>
             <a href="#expenses" data-nav><span class="n-ico">🧾</span><span data-i18n="nav.expenses">المصاريف</span></a>
             <a href="#settings" data-nav><span class="n-ico">⚙️</span><span data-i18n="nav.settings">إعدادات</span></a>
