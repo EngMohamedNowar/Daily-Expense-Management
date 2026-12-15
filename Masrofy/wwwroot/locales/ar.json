@@ -218,6 +218,12 @@
   "settings.gmail.link": "اربط حساب Gmail",
   "settings.gmail.relink": "تغيير / إعادة ربط Gmail",
   "settings.gmail.linked": "تم ربط Gmail بنجاح ✓",
+  "settings.gmail.connected": "مرتبط: {0}",
+  "settings.gmail.needsReconnect": "محتاج إعادة ربط",
+  "settings.gmail.reconnect": "إعادة ربط",
+  "settings.gmail.disconnect": "فك الربط",
+  "settings.gmail.noAccounts": "ما فيش حسابات Gmail مربوطة",
+  "settings.gmail.connecting": "جاري التحويل لـ Google...",
 
   "settings.fam.title": "👨‍👩‍👧 مشاركة الميزانية مع عائلة",
   "settings.fam.name": "اسم العائلة",
@@ -367,5 +373,10 @@
   "hero.caution": "انتبه للمعدل",
   "hero.overBadge": "تجاوز الميزانية",
   "cats.total": "الإجمالي",
-  "chart.openMonth": "عرض الشهر"
+  "chart.openMonth": "عرض الشهر",
+  "user.account": "الحساب الشخصي",
+  "user.family": "العائلة: {0}",
+  "user.menuAria": "قائمة الحساب",
+  "footer.privacy": "سياسة الخصوصية",
+  "footer.terms": "شروط الخدمة"
 }

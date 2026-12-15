@@ -218,6 +218,12 @@
   "settings.gmail.link": "Link Gmail account",
   "settings.gmail.relink": "Change / re-link Gmail",
   "settings.gmail.linked": "Gmail linked successfully ✓",
+  "settings.gmail.connected": "Connected: {0}",
+  "settings.gmail.needsReconnect": "Needs reconnection",
+  "settings.gmail.reconnect": "Reconnect",
+  "settings.gmail.disconnect": "Disconnect",
+  "settings.gmail.noAccounts": "No Gmail accounts connected",
+  "settings.gmail.connecting": "Redirecting to Google...",
 
   "settings.fam.title": "👨‍👩‍👧 Share budget with family",
   "settings.fam.name": "Family name",
@@ -367,5 +373,10 @@
   "hero.caution": "Watch pace",
   "hero.overBadge": "Over budget",
   "cats.total": "Total",
-  "chart.openMonth": "View month"
+  "chart.openMonth": "View month",
+  "user.account": "Personal account",
+  "user.family": "Family: {0}",
+  "user.menuAria": "Account menu",
+  "footer.privacy": "Privacy Policy",
+  "footer.terms": "Terms of Service"
 }

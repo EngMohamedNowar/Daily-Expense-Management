@@ -1716,6 +1716,72 @@ details.sec {
     margin: 4px 0 10px
 }
 
+/* ===== Gmail accounts list ===== */
+.gmail-accounts-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.gmail-account {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px;
+    background: var(--bg);
+    border: 1px solid var(--bd);
+    border-radius: var(--r-m);
+    flex-wrap: wrap;
+}
+
+.gmail-account-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.gmail-email {
+    font-weight: 650;
+    color: var(--tx);
+    word-break: break-all;
+}
+
+.gmail-date {
+    font-size: 11.5px;
+    color: var(--mu);
+}
+
+.gmail-account-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.status-badge.ok {
+    background: var(--ac-l);
+    color: var(--ac-ink);
+    border: 1px solid color-mix(in srgb,var(--ac) 20%,transparent);
+}
+
+.status-badge.warn {
+    background: var(--warn-l);
+    color: var(--warn);
+    border: 1px solid color-mix(in srgb,var(--warn) 25%,transparent);
+}
+
 /* ===== FAB (mobile quick add) ===== */
 .fab {
     position: fixed;
@@ -2802,6 +2868,318 @@ input[type=date], input[type=month] {
 .credit a.brand-credit:hover .nw-logo,
 .credit a.brand-credit:focus-visible .nw-logo {
     box-shadow: 0 0 0 2px var(--ac)
+}
+
+/* ===== Footer links (Privacy, Terms) ===== */
+.footer-links {
+    display: flex;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.footer-links a {
+    font-size: 12px;
+    color: var(--mu);
+    text-decoration: none;
+    font-weight: 600;
+    transition: color .15s;
+}
+
+.footer-links a:hover,
+.footer-links a:focus-visible {
+    color: var(--ac);
+    text-decoration: underline;
+}
+
+/* ===================================================
+   ADVANCED HARMONIC NAVBAR (DESKTOP & MOBILE - SLIM)
+   =================================================== */
+.nav-svg {
+    width: 14px;
+    height: 14px;
+    flex: none;
+    display: block;
+}
+
+.top {
+    top: 6px;
+    margin-bottom: 10px;
+    padding: 5px 10px;
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--card) 86%, transparent);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--bd);
+    box-shadow: var(--sh-1);
+    transition: box-shadow .18s ease, border-color .18s ease, background .18s ease;
+}
+
+    .top.is-scrolled {
+        background: color-mix(in srgb, var(--card) 94%, transparent);
+        border-color: var(--bd2);
+        box-shadow: var(--sh-2);
+    }
+
+    .top .brand {
+        gap: 8px;
+    }
+
+        .top .brand .logo {
+            width: 32px;
+            height: 32px;
+            border-radius: 10px;
+            font-size: 15px;
+        }
+
+        .top .brand h1 {
+            font-size: clamp(14px, .95rem + .15vw, 16px);
+            line-height: 1.15;
+        }
+
+    .top .greet-row {
+        gap: 2px 6px;
+    }
+
+        .top .greet-row small {
+            font-size: 10.5px;
+        }
+
+        .top .greet-row .user-pill {
+            padding-block: 1px;
+            padding-inline-start: 3px;
+            padding-inline-end: 9px;
+            font-size: 11.5px;
+            gap: 5px;
+        }
+
+    .top .user-ava {
+        width: 18px;
+        height: 18px;
+        font-size: 10px;
+    }
+
+.top-nav {
+    margin-inline-start: 0;
+    padding: 2px;
+    background: var(--bg);
+    border: 1px solid var(--bd);
+    border-radius: 999px;
+    box-shadow: inset 0 1px 2px rgba(10,19,48,.05);
+    gap: 2px;
+}
+
+    .top-nav a {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 5px 10px;
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--tx2);
+        border-radius: 999px;
+        transition: background .16s ease, color .16s ease, box-shadow .16s ease, transform .12s ease;
+    }
+
+        .top-nav a:hover {
+            color: var(--ac-ink);
+            background: color-mix(in srgb, var(--card) 88%, transparent);
+        }
+
+        .top-nav a.on {
+            background: var(--grad);
+            color: #fff;
+            box-shadow: 0 3px 10px color-mix(in srgb, var(--ac) 32%, transparent);
+        }
+
+.top .actions {
+    gap: 6px;
+}
+
+.act-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    background: var(--bg);
+    border: 1px solid var(--bd);
+    border-radius: 999px;
+}
+
+    .act-group .icon-btn {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        border: 0;
+        background: transparent;
+        box-shadow: none;
+        color: var(--tx2);
+        font-size: 13px;
+    }
+
+        .act-group .icon-btn:hover {
+            background: var(--card);
+            color: var(--ac-ink);
+        }
+
+    .act-group .lang-toggle {
+        font-size: 11px;
+        font-weight: 800;
+    }
+
+    .act-group .logout-btn:hover {
+        background: var(--bad-l);
+        color: var(--bad);
+    }
+
+.top .month-pill {
+    background: var(--bg);
+    border: 1px solid var(--bd);
+    box-shadow: none;
+    padding: 2px 3px;
+    min-height: 32px;
+}
+
+    .top .month-pill .mp-step {
+        width: 24px;
+        height: 24px;
+        font-size: 15px;
+    }
+
+    .top .month-pill .mp-trigger {
+        padding: 2px 6px;
+        font-size: 12.5px;
+        gap: 5px;
+    }
+
+    .top .month-pill .mp-ico {
+        width: 20px;
+        height: 20px;
+        font-size: 11px;
+    }
+
+    .top .month-pill:focus-within,
+    .top .month-pill:hover {
+        border-color: var(--ac);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--ac) 14%, transparent);
+    }
+
+@media (min-width:900px) {
+    .top .actions {
+        margin-inline-start: 0;
+    }
+}
+
+@media (min-width:900px) and (max-width:1160px) {
+    .top {
+        padding: 4px 8px;
+        gap: 6px;
+    }
+
+    .top-nav a {
+        padding: 4px 8px;
+        font-size: 11.5px;
+        gap: 4px;
+    }
+}
+
+/* Mobile floating glass dock (.bnav) */
+@media (max-width:600px) {
+    .top {
+        top: 4px;
+        padding: 6px 9px;
+        border-radius: 14px;
+        gap: 5px;
+        margin-bottom: 10px;
+    }
+
+        .top .brand .logo {
+            width: 30px;
+            height: 30px;
+            font-size: 14px;
+        }
+
+    .top .actions {
+        justify-content: space-between;
+        gap: 5px;
+    }
+
+        .top .actions .month-pill {
+            flex: 1 1 0;
+            min-height: 30px;
+            padding: 1px 3px;
+        }
+
+    .act-group {
+        padding: 2px;
+        gap: 1px;
+    }
+
+        .act-group .icon-btn {
+            width: 28px;
+            height: 28px;
+        }
+
+    body {
+        padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .bnav {
+        bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+        left: max(10px, env(safe-area-inset-left, 0px));
+        right: max(10px, env(safe-area-inset-right, 0px));
+        border: 1px solid var(--bd);
+        border-radius: 16px;
+        padding: 3px 5px;
+        background: color-mix(in srgb, var(--card) 92%, transparent);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        box-shadow: var(--sh-3);
+    }
+
+        .bnav .inner {
+            gap: 2px;
+        }
+
+        .bnav a {
+            position: relative;
+            gap: 2px;
+            padding: 4px 3px;
+            border-radius: 12px;
+            font-size: 9.5px;
+            font-weight: 700;
+            transition: background .15s ease, color .15s ease, transform .14s ease;
+        }
+
+            .bnav a .nav-svg {
+                width: 17px;
+                height: 17px;
+            }
+
+            .bnav a.on {
+                background: var(--ac-l);
+                color: var(--ac);
+                transform: translateY(-1px);
+            }
+
+                .bnav a.on::before {
+                    content: "";
+                    position: absolute;
+                    top: 1px;
+                    width: 14px;
+                    height: 2.5px;
+                    border-radius: 99px;
+                    background: var(--ac);
+                }
+
+    .fab {
+        bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    }
+
+    #toast {
+        bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    }
 }
 
 /* Desktop tabular styles live in @media (min-width:900px) above */

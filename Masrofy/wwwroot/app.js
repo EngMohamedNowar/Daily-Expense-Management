@@ -16,6 +16,7 @@ var THEME = (function () {
 var mode = 'login'; // login | register | forgot | reset | 2fa
 var resetToken = '', googleOn = false, hadSession = false, justVerified = false;
 var twoFactorOn = false, tfaState = 'off', toastTimer;
+var gmailAccounts = [];
 var LOC = {};
 var LANG = (function () {
   try {
@@ -269,6 +270,17 @@ async function load() {
   render();
   loadHistory().catch(function () {});
   loadFamily().catch(function () {});
+  loadGmailAccounts().catch(function () {});
+}
+
+async function loadGmailAccounts() {
+  try {
+    gmailAccounts = await api('/api/google/accounts');
+    renderGmailAccounts();
+  } catch (e) {
+    // Ignore errors if Gmail not configured
+    if (e && e.status !== 401) console.warn('Failed to load Gmail accounts:', e);
+  }
 }
 async function loadHistory() { HISTORY = await api('/history?months=6'); renderChart() }
 async function loadFamily() { renderFamily(await api('/family')) }
@@ -1421,7 +1433,10 @@ $('catChips').addEventListener('pointerleave', cancelLongPress);
 ['pointerup', 'pointercancel'].forEach(function (n) {
   document.addEventListener(n, cancelLongPress);
 });
-window.addEventListener('scroll', function () { cancelLongPress(); closeCatMenu() }, { passive: true });
+window.addEventListener('scroll', function () {
+  cancelLongPress(); closeCatMenu();
+  if ($('topBar')) $('topBar').classList.toggle('is-scrolled', window.scrollY > 12);
+}, { passive: true });
 
 $('catChips').addEventListener('selectstart', function (ev) { ev.preventDefault() });
 $('catChips').addEventListener('contextmenu', function (ev) {
@@ -1713,6 +1728,25 @@ document.addEventListener('click', async function (ev) {
     $('add').scrollIntoView({ block: 'start', behavior: 'smooth' });
     setTimeout(function () { $('eamt').focus() }, 350);
   }
+  var greconnect = ev.target.closest('[data-greconnect]');
+  if (greconnect) {
+    var email = greconnect.dataset.greconnect;
+    location.href = '/api/google/connect';
+    return;
+  }
+  var gdisconnect = ev.target.closest('[data-gdisconnect]');
+  if (gdisconnect) {
+    var email = gdisconnect.dataset.gdisconnect;
+    if (!(await askConfirm(t('settings.gmail.disconnect') + ' ' + email + '?', t('confirm.yes')))) return;
+    try {
+      await post('/api/google/disconnect', { email: email });
+      gmailMsg(t('settings.gmail.disconnect') + ' ✓', true);
+      await loadGmailAccounts();
+    } catch (e) {
+      gmailMsg(e.message);
+    }
+    return;
+  }
 });
 document.addEventListener('change', async function (ev) {
   var el = ev.target;
@@ -1829,9 +1863,14 @@ function fetchGoogleStatus() {
     if (s && s.enabled) { googleOn = true; updateLoginTexts() }
   }).catch(function () {});
 }
-$('gmailLink').onclick = function () {
-  if (!googleOn) { $('gmailMsg').className = 'err'; $('gmailMsg').textContent = t('err.googleNotConfigured'); return }
-  location.href = '/auth/google/login?link=true&returnUrl=' + encodeURIComponent(location.pathname);
+$('gmailLink').onclick = async function () {
+  if (!googleOn) { gmailMsg(t('err.googleNotConfigured')); return }
+  try {
+    gmailMsg(t('settings.gmail.connecting'));
+    location.href = '/api/google/connect';
+  } catch (e) {
+    gmailMsg(e.message);
+  }
 };
 function checkLoginError() {
   var p = new URLSearchParams(location.search);
@@ -1840,11 +1879,19 @@ function checkLoginError() {
   var ev = p.get('emailVerified');
   var ve = p.get('verifyError');
   var gl = p.get('gmailLinked');
+  var ge = p.get('gmailError');
   if (ev) justVerified = true;
   if (gl) {
-    var gm = $('gmailMsg');
-    gm.className = 'ok-msg';
-    gm.textContent = t('settings.gmail.linked');
+    gmailMsg(t('settings.gmail.linked'), true);
+    if ($('login').hidden) {
+      location.hash = '#settings';
+      $('secSec').open = true;
+      $('secSec').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+  }
+  if (ge) {
+    var key = ge;
+    gmailMsg(has(key) ? t(key) : ge);
     if ($('login').hidden) {
       location.hash = '#settings';
       $('secSec').open = true;
@@ -1865,7 +1912,7 @@ function checkLoginError() {
     $('login').hidden = false;
     showLerr(t('verify.failed'));
   }
-  if (err || reset || ve || ev || gl) history.replaceState(null, '', location.pathname);
+  if (err || reset || ve || ev || gl || ge) history.replaceState(null, '', location.pathname);
 }
 
 /* email verification wall */
@@ -1900,6 +1947,42 @@ function renderTfa() {
 function tfaMsg(msg, ok) {
   $('tfaMsg').className = ok ? 'ok-msg' : 'err';
   $('tfaMsg').textContent = msg || '';
+}
+
+function renderGmailAccounts() {
+  var container = $('gmailAccounts');
+  if (!container) return;
+  if (!gmailAccounts.length) {
+    container.innerHTML = '<p class="empty">' + esc(t('settings.gmail.noAccounts')) + '</p>';
+    return;
+  }
+  container.innerHTML = gmailAccounts.map(function (a) {
+    var statusHtml = a.needsReconnect
+      ? '<span class="status-badge warn">' + esc(t('settings.gmail.needsReconnect')) + '</span>'
+      : '<span class="status-badge ok">' + esc(t('settings.gmail.connected', a.googleEmail)) + '</span>';
+    var reconnectBtn = a.needsReconnect
+      ? '<button type="button" class="btn soft sm" data-greconnect="' + esc(a.googleEmail) + '">' + esc(t('settings.gmail.reconnect')) + '</button>'
+      : '';
+    return '<div class="gmail-account">' +
+      '<div class="gmail-account-info">' +
+      '<span class="gmail-email">' + esc(a.googleEmail) + '</span>' +
+      '<span class="gmail-date">' + esc(formatShortMonthDay(a.connectedAt.split('T')[0])) + '</span>' +
+      '</div>' +
+      '<div class="gmail-account-actions">' +
+      statusHtml +
+      reconnectBtn +
+      '<button type="button" class="btn ghost sm danger" data-gdisconnect="' + esc(a.googleEmail) + '">' + esc(t('settings.gmail.disconnect')) + '</button>' +
+      '</div>' +
+      '</div>';
+  }).join('');
+}
+
+function gmailMsg(msg, ok) {
+  var el = $('gmailMsg');
+  if (el) {
+    el.className = ok ? 'ok-msg' : 'err';
+    el.textContent = msg || '';
+  }
 }
 $('tfaStart').onclick = async function () {
   try {

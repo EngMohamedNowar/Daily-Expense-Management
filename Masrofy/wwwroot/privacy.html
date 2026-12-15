@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#1d4ed8">
+    <meta name="description" content="سياسة الخصوصية - مصاريفي">
+    <title>سياسة الخصوصية - مصاريفي</title>
+    <!-- Google Search Console verification - replace with your actual code -->
+    <meta name="google-site-verification" content="REPLACE_WITH_YOUR_VERIFICATION_CODE">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+    <main class="wrap">
+        <header class="top" style="position:static; background:transparent; backdrop-filter:none;">
+            <div class="brand">
+                <div class="logo" aria-hidden="true">💰</div>
+                <div>
+                    <h1>مصاريفي</h1>
+                    <small>تتبع المصاريف والميزانية الشهرية</small>
+                </div>
+            </div>
+        </header>
+
+        <section class="card" style="max-width: 700px; margin: 0 auto;">
+            <h2>سياسة الخصوصية</h2>
+            <p class="verify-body" style="margin-bottom: 1.5rem;">آخر تحديث: ديسمبر 2024</p>
+
+            <h3>1. المعلومات التي نجمعها</h3>
+            <p>نجمع المعلومات التي تقدمها طواعية عند التسجيل واستخدام التطبيق:</p>
+            <ul style="margin: 0.5rem 0 1.5rem 1.5rem; line-height: 1.8;">
+                <li>اسم المستخدم والبريد الإلكتروني (اختياري)</li>
+                <li>بيانات المصاريف والدخل والميزانية التي تدخلها</li>
+                <li>إعداداتك الشخصية (العملة، نسبة التوفير، التصنيفات)</li>
+            </ul>
+
+            <h3>2. ربط حساب Gmail (اختياري)</h3>
+            <p>إذا اخترت ربط حساب Gmail، نستخدم <strong>Google OAuth 2.0</strong> للوصول المحدود:</p>
+            <ul style="margin: 0.5rem 0 1.5rem 1.5rem; line-height: 1.8;">
+                <li>نطلب نطاق <code>gmail.send</code> فقط — لإرسال رسائل بالنيابة عنك</li>
+                <li>لا نقرأ بريدك الوارد، ولا نصل لجهات اتصالك، ولا لأي بيانات أخرى</li>
+                <li>يتم تشفير رموز التحديث (Refresh Tokens) بتشفير AES-256-GCM قبل التخزين</li>
+                <li>يمكنك فصل الحساب في أي وقت من الإعدادات — مما يحذف الرموز من قاعدة بياناتنا ويلغي الإذن في Google</li>
+            </ul>
+
+            <h3>3. كيف نستخدم بياناتك</h3>
+            <ul style="margin: 0.5rem 0 1.5rem 1.5rem; line-height: 1.8;">
+                <li>توفير وظائف التطبيق الأساسية (تتبع المصاريف، الميزانيات، التقارير)</li>
+                <li>إرسال رسائل البريد الإلكتروني التي تطلبها أنت (مثل تقارير شهرية)</li>
+                <li>حفظ تفضيلاتك وإعداداتك</li>
+            </ul>
+
+            <h3>4. التخزين والأمان</h3>
+            <ul style="margin: 0.5rem 0 1.5rem 1.5rem; line-height: 1.8;">
+                <li>تخزن البيانات في قاعدة بيانات SQL Server مشفرة</li>
+                <li>كلمات المرور مشفرة بـ BCrypt</li>
+                <li>رموز Google OAuth مشفرة بـ AES-256-GCM</li>
+                <li>جلسات الدخول محمية برموز CSRF و SameSite cookies</li>
+            </ul>
+
+            <h3>5. مشاركة البيانات</h3>
+            <p>لا نبيع ولا نؤجر ولا نشارك بياناتك مع أطراف ثالثة، باستثناء:</p>
+            <ul style="margin: 0.5rem 0 1.5rem 1.5rem; line-height: 1.8;">
+                <li>Google APIs (فقط لإرسال رسائل Gmail التي تطلبها أنت)</li>
+                <li>إذا طلب القانون ذلك</li>
+            </ul>
+
+            <h3>6. حقوقك</h3>
+            <ul style="margin: 0.5rem 0 1.5rem 1.5rem; line-height: 1.8;">
+                <li>الوصول لبياناتك وتصديرها (CSV/JSON من الإعدادات)</li>
+                <li>حذف حسابك وجميع بياناتك نهائياً</li>
+                <li>فصل حساب Gmail في أي وقت</li>
+                <li>تصحيح أو تحديث معلوماتك</li>
+            </ul>
+
+            <h3>7. الاحتفاظ بالبيانات</h3>
+            <p>نحتفظ ببياناتك طالما كان حسابك نشطاً. عند حذف الحساب، يتم مسح جميع البيانات خلال 30 يوماً.</p>
+
+            <h3>8. ملفات تعريف الارتباط (Cookies)</h3>
+            <p>نستخدم الكوكيز فقط لجلسات الدخول الآمنة (HttpOnly, SameSite=Lax, Secure). لا نستخدم ملفات تتبع أو إعلانات.</p>
+
+            <h3>9. تغييرات على هذه السياسة</h3>
+            <p>أي تحديثات ستنشر هنا مع تحديث تاريخ "آخر تحديث". استمرار الاستخدام يعني القبول بالتغييرات.</p>
+
+            <h3>10. تواصل معنا</h3>
+            <p>لأي استفسارات حول الخصوصية: <a href="mailto:mohamednowar2002@gmail.com">mohamednowar2002@gmail.com</a></p>
+
+            <div class="form-actions" style="margin-top: 2rem;">
+                <a href="/" class="btn ghost">العودة للرئيسية</a>
+            </div>
+        </section>
+
+        <footer class="credit" style="margin-top: 2rem;">
+            <a class="brand-credit" href="https://engmohamednowar.github.io/portfolio/" target="_blank" rel="noopener noreferrer" dir="ltr">
+                <span class="nw-logo">MN</span>
+                <span class="nw-text">
+                    <b>Nowar<i>.dev</i></b>
+                    <small>Developed by Eng. Mohamed Nowar</small>
+                </span>
+            </a>
+        </footer>
+    </main>
+    <script src="/app.js" defer></script>
+</body>
+</html>

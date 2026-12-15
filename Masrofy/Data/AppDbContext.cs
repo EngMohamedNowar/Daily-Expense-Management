@@ -15,6 +15,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<CategoryBudget> CategoryBudgets => Set<CategoryBudget>();
     public DbSet<IncomeEntry> IncomeEntries => Set<IncomeEntry>();
     public DbSet<CustomCategory> CustomCategories => Set<CustomCategory>();
+    public DbSet<GoogleGmailAccount> GoogleGmailAccounts => Set<GoogleGmailAccount>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -51,5 +52,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<IncomeEntry>().Property(i => i.Amount).HasPrecision(18, 2);
         b.Entity<CustomCategory>().HasIndex(c => new { c.UserId, c.Name }).IsUnique();
         b.Entity<CustomCategory>().Property(c => c.Name).HasMaxLength(40);
+
+        b.Entity<GoogleGmailAccount>().HasIndex(g => new { g.UserId, g.GoogleEmail }).IsUnique();
+        b.Entity<GoogleGmailAccount>().Property(g => g.GoogleEmail).HasMaxLength(254);
+        b.Entity<GoogleGmailAccount>().Property(g => g.RefreshTokenEncrypted).HasMaxLength(2048);
+        b.Entity<GoogleGmailAccount>().Property(g => g.AccessTokenEncrypted).HasMaxLength(2048);
+        b.Entity<GoogleGmailAccount>().Property(g => g.Scopes).HasMaxLength(500);
+        b.Entity<GoogleGmailAccount>().Property(g => g.LastError).HasMaxLength(500);
     }
 }

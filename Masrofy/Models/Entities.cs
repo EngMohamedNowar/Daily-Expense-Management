@@ -1,5 +1,21 @@
 namespace Masrofy.Models;
 
+public class GoogleGmailAccount
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public User? User { get; set; }
+    public string GoogleEmail { get; set; } = "";
+    public string RefreshTokenEncrypted { get; set; } = "";
+    public string AccessTokenEncrypted { get; set; } = "";
+    public DateTime AccessTokenExpiresAt { get; set; }
+    public string Scopes { get; set; } = "";
+    public DateTime ConnectedAt { get; set; } = DateTime.UtcNow;
+    public bool NeedsReconnect { get; set; }
+    public DateTime? LastErrorAt { get; set; }
+    public string? LastError { get; set; }
+}
+
 public class User
 {
     public int Id { get; set; }
