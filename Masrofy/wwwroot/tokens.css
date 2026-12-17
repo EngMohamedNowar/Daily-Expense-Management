@@ -1,0 +1,196 @@
+/* ============================================================================
+   Masrofy design tokens — single shared source of truth.
+   ----------------------------------------------------------------------------
+   Loaded FIRST by every page (index, privacy, terms, delete-data), before
+   styles.css. Nothing here styles a component; it only defines the palette,
+   spacing scale, radius scale, typography, shadows and motion that every
+   stylesheet references through var().
+
+   Colour system — calm, dark, professional (product default):
+     surfaces   --bg-primary → --bg-secondary → --bg-tertiary
+     borders    --border (+ --border-strong for hover/active edges)
+     text       --text-primary → --text-secondary → --text-muted  (all ≥ 4.5:1)
+     accent     one primary accent: --accent / --accent-hover / --accent-active
+     status     --success / --warning / --danger  (muted, never saturated)
+
+   Rules enforced here:
+     • no pure #000 / #fff anywhere in the UI theme (high-contrast a11y mode
+       and print styles are deliberate exceptions);
+     • every text tone meets WCAG AA (4.5:1) against the surface it sits on —
+       --text-muted is #828d9c rather than #6b7684 because the spec value
+       measured only 4.0:1 on --bg-primary and 3.4:1 on --bg-tertiary;
+     • solid fills pair with --on-fill ink (dark ink on the muted accent and
+       status fills, soft white on the darker light-theme fills) so button
+       labels also clear 4.5:1;
+     • 150–200ms transitions (--dur / --dur-slow) and an accent focus ring
+       (--focus) are defined once for the whole app.
+
+   Breakpoints used by the stylesheets (mobile-first):
+     base = phone · 480px · 768px · 1024px · 1280px
+   ============================================================================ */
+
+:root {
+    /* ---------- surfaces ---------- */
+    --bg-primary: #0f1419;
+    --bg-secondary: #161b22;
+    --bg-tertiary: #1e252e;
+    --border: #2a323d;
+    --border-strong: #3a4557;
+
+    /* ---------- text ---------- */
+    --text-primary: #e6e9ed;
+    --text-secondary: #9aa4b2;
+    --text-muted: #828d9c;        /* AA-safe muted (spec #6b7684 measured 4.0:1) */
+
+    /* ---------- accent (the one primary accent) ---------- */
+    --accent: #5b8def;
+    --accent-hover: #7aa2f7;
+    --accent-active: #4a7ad6;
+    --accent-soft: #1b2c4d;       /* selected chips / tinted panels */
+    --accent-ink: #a8c4f5;        /* text on --accent-soft */
+    --on-accent: #0f1419;         /* ink on solid accent fills (5.7:1) */
+
+    /* ---------- status (muted) ---------- */
+    --success: #4ea67a;
+    --success-soft: #16302a;
+    --success-ink: #7ddbb8;       /* text on --success-soft */
+    --warning: #d4a24c;
+    --warning-soft: #33291a;
+    --warning-ink: #e8c489;       /* text on --warning-soft */
+    --danger: #d9626b;
+    --danger-soft: #35212a;
+    --danger-ink: #f09aa1;        /* text on --danger-soft */
+    --on-fill: #0f1419;           /* ink on any solid status/accent fill */
+
+    /* ---------- text on deep gradient surfaces (hero, avatars, donut) ---------- */
+    --on-grad: #f2f5fa;
+
+    /* ---------- shadows ---------- */
+    --shadow: 0 2px 8px rgba(0, 0, 0, .35);
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, .28);
+    --shadow-2: 0 2px 8px rgba(0, 0, 0, .35);
+    --shadow-3: 0 12px 28px rgba(0, 0, 0, .45);
+
+    /* ---------- spacing scale: 4 · 8 · 12 · 16 · 24 · 32 · 48 ---------- */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 24px;
+    --space-6: 32px;
+    --space-7: 48px;
+
+    /* ---------- radius scale: 8px small elements · 12px cards ---------- */
+    --r-s: 8px;
+    --r-m: 8px;
+    --r-l: 12px;
+    --r-xl: 12px;
+    --r-pill: 999px;
+
+    /* ---------- typography ---------- */
+    --font: "Cairo", "Segoe UI", Tahoma, "Noto Sans Arabic", Arial, sans-serif;
+    --fs-base: clamp(14px, .86rem + .25vw, 17px);
+
+    /* ---------- motion: 150–200ms, used on hover / focus ---------- */
+    --dur: 160ms;
+    --dur-slow: 200ms;
+    --ease: cubic-bezier(.4, 0, .2, 1);
+
+    /* ---------- focus ---------- */
+    --focus: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+
+    /* ---------- layout ---------- */
+    --wrap-w: 560px;
+    --gutter: clamp(12px, 3.5vw, 28px);
+
+    /* ---------- theme ---------- */
+    --grad: linear-gradient(135deg, #1e3a6e 0%, #1a2f57 55%, #161b22 100%);
+    color-scheme: dark;
+}
+
+/* ----------------------------------------------------------------------------
+   Light theme — calm, accessible equivalents of the same roles.
+   Applied when the OS prefers light (theme = auto) or when the user picks
+   Light explicitly from the in-app theme toggle.
+---------------------------------------------------------------------------- */
+@media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+        --bg-primary: #eceff5;
+        --bg-secondary: #f7f9fc;
+        --bg-tertiary: #fcfdfe;
+        --border: #d8dee9;
+        --border-strong: #c3ccdb;
+
+        --text-primary: #16202e;
+        --text-secondary: #4a5567;
+        --text-muted: #5f6a78;
+
+        --accent: #2f5fc7;
+        --accent-hover: #4070d8;
+        --accent-active: #274fae;
+        --accent-soft: #e3ebfb;
+        --accent-ink: #1e4bb8;
+        --on-accent: #f7f9fc;
+
+        --success: #267053;
+        --success-soft: #e2f5ec;
+        --success-ink: #1d5c41;
+        --warning: #8a6516;
+        --warning-soft: #f8efd9;
+        --warning-ink: #6f5112;
+        --danger: #b73d47;
+        --danger-soft: #fbe9eb;
+        --danger-ink: #96323b;
+        --on-fill: #f7f9fc;
+
+        --on-grad: #f4f7fd;
+
+        --shadow: 0 2px 8px rgba(16, 24, 40, .10);
+        --shadow-1: 0 1px 2px rgba(16, 24, 40, .07);
+        --shadow-2: 0 2px 8px rgba(16, 24, 40, .10);
+        --shadow-3: 0 12px 28px rgba(16, 24, 40, .16);
+
+        --grad: linear-gradient(135deg, #2f5fc7 0%, #274fae 50%, #1c3a86 100%);
+        color-scheme: light;
+    }
+}
+
+:root[data-theme="light"] {
+    --bg-primary: #eceff5;
+    --bg-secondary: #f7f9fc;
+    --bg-tertiary: #fcfdfe;
+    --border: #d8dee9;
+    --border-strong: #c3ccdb;
+
+    --text-primary: #16202e;
+    --text-secondary: #4a5567;
+    --text-muted: #5f6a78;
+
+    --accent: #2f5fc7;
+    --accent-hover: #4070d8;
+    --accent-active: #274fae;
+    --accent-soft: #e3ebfb;
+    --accent-ink: #1e4bb8;
+    --on-accent: #f7f9fc;
+
+    --success: #267053;
+    --success-soft: #e2f5ec;
+    --success-ink: #1d5c41;
+    --warning: #8a6516;
+    --warning-soft: #f8efd9;
+    --warning-ink: #6f5112;
+    --danger: #b73d47;
+    --danger-soft: #fbe9eb;
+    --danger-ink: #96323b;
+    --on-fill: #f7f9fc;
+
+    --on-grad: #f4f7fd;
+
+    --shadow: 0 2px 8px rgba(16, 24, 40, .10);
+    --shadow-1: 0 1px 2px rgba(16, 24, 40, .07);
+    --shadow-2: 0 2px 8px rgba(16, 24, 40, .10);
+    --shadow-3: 0 12px 28px rgba(16, 24, 40, .16);
+
+    --grad: linear-gradient(135deg, #2f5fc7 0%, #274fae 50%, #1c3a86 100%);
+    color-scheme: light;
+}

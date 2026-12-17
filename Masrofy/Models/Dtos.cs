@@ -22,6 +22,9 @@ public record PasswordChangeRequest(string? OldPassword, string? NewPassword);
 public record FamilyCreateRequest(string? Name);
 public record FamilyJoinRequest(string? Code);
 
+public record GmailAccountDto(int Id, string GoogleEmail, bool NeedsReconnect, DateTime ConnectedAt, string? LastError);
+public record SendEmailRequest(string To, string Subject, string HtmlBody, string? TextBody);
+
 public record ExpenseDto(int Id, decimal Amount, string Cat, DateOnly Date, string Note, string? User);
 public record FixedDto(int Id, string Name, decimal Amount, int Day, bool Paid, string? User);
 public record CategoryBudgetDto(string Cat, decimal Limit, decimal Spent);

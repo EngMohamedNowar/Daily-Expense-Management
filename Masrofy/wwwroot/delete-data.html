@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Delete Your Data — Masrofy</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
+  <link rel="stylesheet" href="/tokens.css">
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    .legal-container {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: var(--space-6) var(--space-4);
+    }
+    .legal-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: var(--r-xl);
+      padding: var(--space-6);
+      box-shadow: var(--shadow-2);
+    }
+    .legal-card h1 {
+      font-size: clamp(1.75rem, 1.5rem + 1vw, 2.25rem);
+      font-weight: 800;
+      color: var(--tx);
+      margin-bottom: var(--space-3);
+      padding-bottom: var(--space-3);
+      border-bottom: 2px solid var(--danger);
+    }
+    .legal-meta {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      margin-bottom: var(--space-6);
+    }
+    .legal-card h2 {
+      font-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+      font-weight: 700;
+      color: var(--tx);
+      margin-top: var(--space-6);
+      margin-bottom: var(--space-3);
+      padding-left: var(--space-3);
+      border-left: 4px solid var(--danger);
+    }
+    .legal-card h3 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: var(--tx);
+      margin-top: var(--space-5);
+      margin-bottom: var(--space-2);
+    }
+    .legal-card p { margin-bottom: var(--space-4); line-height: 1.7; }
+    .legal-card ul { margin: var(--space-2) 0 var(--space-4) var(--space-5); }
+    .legal-card li { margin-bottom: var(--space-2); line-height: 1.6; }
+    .legal-card a { color: var(--accent); text-decoration: none; }
+    .legal-card a:hover { text-decoration: underline; }
+    .legal-notice {
+      background: var(--danger-soft);
+      border: 1px solid color-mix(in srgb, var(--danger) 50%, transparent);
+      border-radius: var(--r-m);
+      padding: var(--space-4);
+      margin: var(--space-5) 0;
+    }
+    .legal-notice strong { color: var(--danger-ink); }
+    .legal-info {
+      background: var(--accent-soft);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--r-m);
+      padding: var(--space-4);
+      margin: var(--space-5) 0;
+    }
+    .legal-info strong { color: var(--accent-ink); }
+    .legal-info ol { margin: var(--space-3) 0 0 var(--space-5); }
+    .legal-info li { margin-bottom: var(--space-2); }
+    .steps { counter-reset: step; }
+    .step {
+      position: relative;
+      padding-left: var(--space-7);
+      margin-bottom: var(--space-5);
+    }
+    .step::before {
+      counter-increment: step;
+      content: counter(step);
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 2rem;
+      height: 2rem;
+      background: var(--danger);
+      color: var(--on-fill);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+    }
+    .step h3 { margin-top: 0; margin-bottom: var(--space-2); }
+    .step pre {
+      background: var(--bg-tertiary);
+      color: var(--tx);
+      padding: var(--space-4);
+      border-radius: var(--r-m);
+      overflow: auto;
+      border: 1px solid var(--border);
+    }
+    .step code { background: transparent; padding: 0; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: var(--space-4) 0;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: var(--space-3);
+      text-align: left;
+    }
+    th {
+      background: var(--bg-tertiary);
+      font-weight: 600;
+    }
+    .legal-footer {
+      margin-top: var(--space-7);
+      padding-top: var(--space-5);
+      border-top: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      text-align: center;
+    }
+    .btn-group { display: flex; gap: var(--space-3); justify-content: center; flex-wrap: wrap; margin-top: var(--space-6); }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      padding: var(--space-3) var(--space-5);
+      border-radius: var(--r-m);
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      border: none;
+      font-size: 1rem;
+      transition: background var(--dur) var(--ease), transform var(--dur) var(--ease);
+    }
+    .btn-danger {
+      background: var(--danger);
+      color: var(--on-fill);
+    }
+    .btn-danger:hover { background: var(--danger); filter: brightness(0.95); }
+    .btn-secondary {
+      background: var(--bg-tertiary);
+      color: var(--tx);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { background: var(--border); }
+    code { background: var(--bg-tertiary); padding: 2px 6px; border-radius: var(--r-s); font-size: 0.9em; }
+  </style>
+</head>
+<body>
+  <div class="legal-container">
+    <div class="legal-card">
+      <h1>Delete Your Data</h1>
+      <p class="legal-meta">Last updated: <span id="date"></span> | <a href="/privacy">Privacy Policy</a> | <a href="/terms">Terms of Service</a></p>
+
+      <div class="legal-notice">
+        <strong>⚠️ This action is irreversible.</strong> Deleting your account permanently removes all your budget data, expenses, settings, and connected accounts. You cannot recover this data.
+      </div>
+
+      <h2>What Gets Deleted</h2>
+      <table>
+        <thead><tr><th>Data Category</th><th>Examples</th></tr></thead>
+        <tbody>
+          <tr><td>Account</td><td>Username, email, password hash, 2FA secret, auth stamps</td></tr>
+          <tr><td>Budget Data</td><td>Monthly income, expenses, categories, budgets, recurring commitments</td></tr>
+          <tr><td>Family Data</td><td>Family membership, join codes, shared budget (if you're the creator)</td></tr>
+          <tr><td>Gmail Connection</td><td>Encrypted refresh tokens, access tokens, Google email reference</td></tr>
+          <tr><td>Security Tokens</td><td>Email verification tokens, password reset tokens, session cookies</td></tr>
+          <tr><td>Settings</td><td>Currency, savings %, language, theme preferences</td></tr>
+        </tbody>
+      </table>
+
+      <h2>What Does NOT Get Deleted (Automatically)</h2>
+      <ul>
+        <li><strong>Emails already sent via Gmail</strong> — these live in your Gmail "Sent" folder (Google controls them)</li>
+        <li><strong>Google's OAuth records</strong> — Google retains logs of your consent; revoke in <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">Google Account → Security → Third-party apps</a></li>
+        <li><strong>Database backups</strong> — if your hosting provider makes backups, those are outside our control</li>
+      </ul>
+
+      <h2>How to Delete Your Data</h2>
+
+      <div class="steps">
+        <div class="step">
+          <h3>Option A: In-App (Recommended)</h3>
+          <p>Sign in to Masrofy → <strong>Settings → Danger Zone → Delete Account</strong>. This immediately removes everything and signs you out.</p>
+        </div>
+
+        <div class="step">
+          <h3>Option B: API Request (For Automation)</h3>
+          <pre><code>DELETE /api/account
+Authorization: Bearer &lt;your-session-cookie&gt;</code></pre>
+          <p>Returns <code>204 No Content</code> on success.</p>
+        </div>
+
+        <div class="step">
+          <h3>Option C: Email Request</h3>
+          <p>Email <a href="mailto:mohamednowar2002@gmail.com">mohamednowar2002@gmail.com</a> with subject <strong>"Data Deletion Request"</strong> and your registered email/username. We'll verify ownership and delete within 30 days.</p>
+        </div>
+
+        <div class="step">
+          <h3>Option D: Direct Database (Self-Hosted Only)</h3>
+          <p>If you host Masrofy, you can run SQL directly:</p>
+          <pre><code>-- Replace YOUR_USER_ID
+DELETE FROM Users WHERE Id = YOUR_USER_ID;
+-- Cascades to: GoogleGmailAccounts, Expenses, FixedItems, Budgets, etc.</code></pre>
+        </div>
+      </div>
+
+      <h2>Gmail-Specific Deletion</h2>
+      <div class="legal-info">
+        <strong>To fully revoke Gmail access:</strong>
+        <ol>
+          <li>In Masrofy: Settings → Connected Accounts → <strong>Disconnect</strong> (deletes encrypted tokens)</li>
+          <li>In Google: <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">Security → Third-party apps → Masrofy → Remove access</a></li>
+        </ol>
+        This ensures no residual tokens exist on either side.
+      </div>
+
+      <h2>Verification &amp; Timing</h2>
+      <table>
+        <thead><tr><th>Method</th><th>Verification</th><th>Completion</th></tr></thead>
+        <tbody>
+          <tr><td>In-App</td><td>Active session required</td><td>Immediate</td></tr>
+          <tr><td>API</td><td>Valid session cookie</td><td>Immediate</td></tr>
+          <tr><td>Email</td><td>Email ownership confirmation</td><td>≤ 30 days</td></tr>
+          <tr><td>Database</td><td>Server access</td><td>Immediate</td></tr>
+        </tbody>
+      </table>
+
+      <h2>After Deletion</h2>
+      <ul>
+        <li>You cannot sign in with the same username/email (unless you register anew)</li>
+        <li>All associated data is gone — no recovery possible</li>
+        <li>Family members lose access to shared budget (if you were creator)</li>
+        <li>Gmail tokens are destroyed; Google access is revoked</li>
+      </ul>
+
+      <h2>Export Before Deleting</h2>
+      <p>Consider exporting your data first: <strong>Settings → Export → CSV or JSON</strong>. This gives you a backup of all expenses, budgets, and history.</p>
+
+      <h2>Contact</h2>
+      <p>Questions or issues with deletion: <a href="mailto:mohamednowar2002@gmail.com">mohamednowar2002@gmail.com</a></p>
+
+      <div class="btn-group">
+        <a href="/privacy" class="btn btn-secondary">← Back to Privacy</a>
+        <a href="/terms" class="btn btn-secondary">Terms of Service →</a>
+      </div>
+
+      <div class="legal-footer">
+        Masrofy — Daily Expense Management | <a href="/">Home</a> | <a href="/privacy">Privacy</a> | <a href="/terms">Terms</a>
+      </div>
+    </div>
+  </div>
+  <script>document.getElementById('date').textContent = new Date().toLocaleDateString('en-US', {year:'numeric', month:'long', day:'numeric'});</script>
+</body>
+</html>

@@ -14,6 +14,7 @@ public static class ApiEndpoints
         app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
         MapGoogleAuth(app);
+        MapGoogleGmail(app);
 
         var open = app.MapGroup("/api").RequireRateLimiting("auth");
         open.MapPost("/register", async (Credentials c, AccountService acc, HttpContext http, IConfiguration cfg, CancellationToken ct) =>
@@ -253,5 +254,98 @@ public static class ApiEndpoints
         if (user.ExternalProvider is not null) claims.Add(new Claim("external", "1"));
         var id = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
         await http.SignInAsync(new ClaimsPrincipal(id), new AuthenticationProperties { IsPersistent = true });
+    }
+
+    private static void MapGoogleGmail(WebApplication app)
+    {
+        var gmail = app.MapGroup("/api/google").RequireAuthorization();
+
+        // GET /api/google/connect -> redirects to Google consent screen
+        gmail.MapGet("/connect", async (ClaimsPrincipal u, GoogleGmailService gmailSvc, HttpContext http, CancellationToken ct) =>
+        {
+            var uid = Uid(u);
+            var (authUrl, state, _) = gmailSvc.BuildAuthUrl(uid);
+            // Store state in session/cookie for CSRF verification on callback
+            http.Response.Cookies.Append("gmail_oauth_state", state, new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = http.Request.IsHttps,
+                SameSite = SameSiteMode.Lax,
+                MaxAge = TimeSpan.FromMinutes(10),
+                Path = "/api/google"
+            });
+            return Results.Redirect(authUrl);
+        });
+
+        // GET /api/google/callback -> validates state, exchanges code for tokens
+        gmail.MapGet("/callback", async (HttpContext http, GoogleGmailService gmailSvc, ClaimsPrincipal u, CancellationToken ct) =>
+        {
+            var uid = Uid(u);
+
+            var state = http.Request.Query["state"].ToString();
+            var code = http.Request.Query["code"].ToString();
+            var error = http.Request.Query["error"].ToString();
+
+            // User denied consent
+            if (!string.IsNullOrEmpty(error))
+            {
+                var msg = error == "access_denied" ? "gmail.userDenied" : "gmail.tokenExchangeFailed";
+                return Results.Redirect("/?gmailError=" + Uri.EscapeDataString(msg));
+            }
+
+            if (string.IsNullOrEmpty(state) || string.IsNullOrEmpty(code))
+                return Results.Redirect("/?gmailError=" + Uri.EscapeDataString("gmail.invalidState"));
+
+            // Verify state from cookie
+            var cookieState = http.Request.Cookies["gmail_oauth_state"];
+            http.Response.Cookies.Delete("gmail_oauth_state", new CookieOptions { Path = "/api/google" });
+
+            if (string.IsNullOrEmpty(cookieState) || cookieState != state)
+                return Results.Redirect("/?gmailError=" + Uri.EscapeDataString("gmail.invalidState"));
+
+            try
+            {
+                await gmailSvc.HandleCallbackAsync(uid, state, code, ct);
+                return Results.Redirect("/?gmailLinked=1");
+            }
+            catch (AppException ex)
+            {
+                return Results.Redirect("/?gmailError=" + Uri.EscapeDataString(ex.Message));
+            }
+        });
+
+        // POST /api/google/disconnect -> revokes token and deletes from DB
+        gmail.MapPost("/disconnect", async (ClaimsPrincipal u, GoogleGmailService gmailSvc, string email, CancellationToken ct) =>
+        {
+            var uid = Uid(u);
+            await gmailSvc.DisconnectAsync(uid, email.Trim().ToLowerInvariant(), ct);
+            return Results.Ok();
+        });
+
+        // GET /api/google/accounts -> list connected accounts
+        gmail.MapGet("/accounts", async (ClaimsPrincipal u, GoogleGmailService gmailSvc, CancellationToken ct) =>
+        {
+            var uid = Uid(u);
+            var accounts = await gmailSvc.GetAccountsAsync(uid, ct);
+            return Results.Ok(accounts.Select(a => new GmailAccountDto(a.Id, a.GoogleEmail, a.NeedsReconnect, a.ConnectedAt, a.LastError)));
+        });
+
+        // POST /api/email/send -> sends email via Gmail API
+        var emailApi = app.MapGroup("/api").RequireAuthorization();
+        emailApi.MapPost("/email/send", async (ClaimsPrincipal u, GoogleGmailService gmailSvc, SendEmailRequest req, CancellationToken ct) =>
+        {
+            var uid = Uid(u);
+            if (string.IsNullOrWhiteSpace(req.To) || string.IsNullOrWhiteSpace(req.Subject) || string.IsNullOrWhiteSpace(req.HtmlBody))
+                throw new AppException(400, "err.badRequest");
+
+            // For now, use the first connected account. Could be extended to specify which account.
+            var accounts = await gmailSvc.GetAccountsAsync(uid, ct);
+            var account = accounts.FirstOrDefault(a => !a.NeedsReconnect);
+            if (account is null)
+                throw new AppException(400, "gmail.needsReconnect");
+
+            await gmailSvc.SendEmailAsync(uid, account.GoogleEmail, req.To.Trim(), req.Subject, req.HtmlBody, req.TextBody, ct);
+            return Results.Ok(new { sent = true });
+        });
     }
 }

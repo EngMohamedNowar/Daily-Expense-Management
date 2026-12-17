@@ -4,7 +4,11 @@
       "commandName": "Project",
       "launchBrowser": true,
       "environmentVariables": {
-        "ASPNETCORE_ENVIRONMENT": "Development"
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "GOOGLE_CLIENT_ID": "YOUR_GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET": "YOUR_GOOGLE_CLIENT_SECRET",
+        "GOOGLE_REDIRECT_URI": "http://localhost:58986/api/google/callback",
+        "TOKEN_ENCRYPTION_KEY": "YOUR_TOKEN_ENCRYPTION_KEY"
       },
       "applicationUrl": "https://localhost:58985;http://localhost:58986"
     }

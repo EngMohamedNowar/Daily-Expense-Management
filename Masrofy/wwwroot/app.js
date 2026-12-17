@@ -4,7 +4,8 @@ var COL = ['#1d4ed8', '#0ea5e9', '#4338ca', '#38bdf8', '#7c3aed', '#1d4ed8', '#6
 var D = { income: 0, baseIncome: 0, savePct: 20, currency: 'جنيه', expenses: [], fixed: [], budgets: [], incomeEntries: [], members: [] };
 var HISTORY = [], timer, editId = null, catSel = 'طعام';
 var editingCat = null, catMenuFor = null, suppressUntil = 0, lpTimer = null, lpStart = null, lpFired = false;
-var catManageMode = false, catFilter = '', expSort = 'newest', confirmRes = null, chartActiveIdx = -1;
+var catManageMode = false, catFilter = '', dayFilter = '', expSort = 'newest', confirmRes = null, chartActiveIdx = -1;
+var calSelectedDate = today(), calView = 'month', calLayer = 'all', calInlineCat = '', popYear = new Date().getFullYear(), calMeta = null;
 var THEME = (function () {
   try {
     var s = localStorage.getItem('masrofy.theme');
@@ -15,6 +16,7 @@ var THEME = (function () {
 var mode = 'login'; // login | register | forgot | reset | 2fa
 var resetToken = '', googleOn = false, hadSession = false, justVerified = false;
 var twoFactorOn = false, tfaState = 'off', toastTimer;
+var gmailAccounts = [];
 var LOC = {};
 var LANG = (function () {
   try {
@@ -92,6 +94,7 @@ function applyStatic() {
   applyTheme(THEME);
   updateLoginTexts();
   renderTfa();
+  updateMonthPill();
 }
 
 function applyTheme(mode) {
@@ -226,14 +229,29 @@ async function api(p, o) {
 function post(p, body) { return api(p, { method: 'POST', body: JSON.stringify(body || {}) }) }
 function put(p, body) { return api(p, { method: 'PUT', body: JSON.stringify(body || {}) }) }
 
+function setUserName(name) {
+  var pill = $('userName'), txt = $('userNameTxt'), ava = $('userAva'), heroU = $('heroUser');
+  var clean = (name || '').trim();
+  if (txt) txt.textContent = clean;
+  else if (pill) pill.textContent = clean;
+  if (ava) ava.textContent = clean ? clean.charAt(0).toUpperCase() : '';
+  if (pill) {
+    pill.hidden = !clean;
+    if (clean) pill.title = clean;
+  }
+  if (heroU) {
+    heroU.textContent = clean ? '👤 ' + clean : '';
+    heroU.hidden = !clean;
+  }
+}
+
 async function load() {
   D = await api('/data?month=' + M());
   hadSession = true;
   syncCats();
   api('/me').then(function (me) {
     $('pwSec').hidden = !!me.external;
-    $('userName').textContent = me.username || '';
-    $('userName').hidden = !me.username;
+    setUserName(me.username || '');
     twoFactorOn = !!me.twoFactor;
     renderTfa();
     if (me.email && me.emailVerified) {
@@ -252,6 +270,17 @@ async function load() {
   render();
   loadHistory().catch(function () {});
   loadFamily().catch(function () {});
+  loadGmailAccounts().catch(function () {});
+}
+
+async function loadGmailAccounts() {
+  try {
+    gmailAccounts = await api('/api/google/accounts');
+    renderGmailAccounts();
+  } catch (e) {
+    // Ignore errors if Gmail not configured
+    if (e && e.status !== 401) console.warn('Failed to load Gmail accounts:', e);
+  }
 }
 async function loadHistory() { HISTORY = await api('/history?months=6'); renderChart() }
 async function loadFamily() { renderFamily(await api('/family')) }
@@ -287,10 +316,22 @@ function render() {
   $('hero').style.opacity = free < 0 ? '.97' : '1';
   $('hSpent').textContent = fmt(spent + fTotal);
   $('hSaved').textContent = fmt(projected);
-  $('hBar').style.width = usedPct + '%';
+  var fixedPct = D.income > 0 ? Math.min(100, Math.round((fTotal / D.income) * 100)) : 0;
+  var spentPct = D.income > 0 ? Math.min(100 - fixedPct, Math.round((spent / D.income) * 100)) : 0;
+  if ($('hBarFixed')) $('hBarFixed').style.width = fixedPct + '%';
+  $('hBar').style.width = spentPct + '%';
   $('hBarL').textContent = t('hero.pctSpent', usedPct);
   $('hDay').textContent = left > 0 ? t('hero.daysLeft', [left, money(Math.max(daily, 0))]) : t('hero.monthOver');
   $('hSaved').className = projected < target ? 'neg' : '';
+  var hSt = $('heroStatus');
+  if (hSt) {
+    if (!D.income) { hSt.hidden = true; }
+    else {
+      hSt.hidden = false;
+      hSt.className = 'h-status' + (free < 0 ? ' bad' : (overCats.length || usedPct > 85 ? ' warn' : ''));
+      hSt.textContent = free < 0 ? t('hero.overBadge') : (overCats.length || usedPct > 85 ? t('hero.caution') : t('hero.onTrack'));
+    }
+  }
 
   /* stats */
   var st = [
@@ -323,6 +364,7 @@ function render() {
   renderBudgets();
   renderFixed();
   renderIncomeEntries();
+  renderCalendar({ Y: Y, Mo: Mo, dim: dim, t0: t0, cur: cur, spent: spent, fTotal: fTotal, free: free, left: left, daily: daily });
   renderExpenses();
   renderChart();
 
@@ -336,6 +378,31 @@ function renderCats(spent) {
   D.expenses.forEach(function (e) { tot[e.cat] = (tot[e.cat] || 0) + e.amount });
   var keys = Object.keys(tot).sort(function (a, b) { return tot[b] - tot[a] });
   $('catsHint').textContent = keys.length ? fmt(spent) + ' ' + curLabel(D.currency) : '';
+  var donutEl = $('catsDonut');
+  if (donutEl) {
+    if (keys.length && spent > 0) {
+      donutEl.hidden = false;
+      var r = 40, C = 2 * Math.PI * r, off = 0;
+      var segs = keys.map(function (k) {
+        var len = (tot[k] / spent) * C;
+        var s = '<circle class="donut-seg' + (catFilter === k ? ' on' : '') + '" data-fcat="' + esc(k) + '" cx="56" cy="56" r="' + r + '" stroke="' + catColor(k) + '" stroke-dasharray="' + len.toFixed(2) + ' ' + Math.max(0, C - len).toFixed(2) + '" stroke-dashoffset="-' + off.toFixed(2) + '"/>';
+        off += len;
+        return s;
+      }).join('');
+      var topLeg = keys.slice(0, 4).map(function (k) {
+        var p = Math.round(tot[k] / spent * 100);
+        return '<button type="button" class="donut-lrow' + (catFilter === k ? ' on' : '') + '" data-fcat="' + esc(k) + '">' +
+          '<span><i style="background:' + catColor(k) + '"></i>' + esc(tCat(k)) + '</span>' +
+          '<span>' + p + '%</span></button>';
+      }).join('');
+      donutEl.innerHTML = '<div class="donut-wrap"><div class="donut-box"><svg class="donut-svg" viewBox="0 0 112 112" aria-hidden="true">' + segs + '</svg>' +
+        '<div class="donut-center"><small>' + esc(t('cats.total')) + '</small><span class="donut-total">' + esc(compactNum(spent)) + '</span></div></div>' +
+        '<div class="donut-leg">' + topLeg + '</div></div>';
+    } else {
+      donutEl.hidden = true;
+      donutEl.innerHTML = '';
+    }
+  }
   $('cats').innerHTML = keys.length ? keys.map(function (k) {
     var p = spent ? tot[k] / spent * 100 : 0;
     var b = (D.budgets || []).filter(function (x) { return x.cat === k })[0];
@@ -397,6 +464,7 @@ function renderIncomeEntries() {
 function filteredExpenses() {
   var q = ($('q').value || '').trim().toLowerCase();
   var out = D.expenses.filter(function (e) {
+    if (dayFilter && e.date !== dayFilter) return false;
     if (catFilter && e.cat !== catFilter) return false;
     if (!q) return true;
     return (e.cat + ' ' + tCat(e.cat) + ' ' + e.note + ' ' + e.date + ' ' + (e.user || '')).toLowerCase().indexOf(q) >= 0;
@@ -413,22 +481,32 @@ function dateLabel(d) {
   var dt = new Date(t0 + 'T00:00:00');
   dt.setDate(dt.getDate() - 1);
   var y = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
-  return d === y ? t('expenses.yesterday') : d;
+  if (d === y) return t('expenses.yesterday');
+  try {
+    return new Intl.DateTimeFormat(LANG === 'ar' ? 'ar-EG' : 'en-US', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(d + 'T00:00:00'));
+  } catch (e) { return d; }
 }
 
 function renderExpFilter() {
   var el = $('expCatFilter');
   if (!el) return;
-  if (!D.expenses.length) { el.hidden = true; el.innerHTML = ''; return }
+  if (!D.expenses.length) { dayFilter = ''; el.hidden = true; el.innerHTML = ''; return }
   var seen = {}, cats = [];
   D.expenses.forEach(function (e) { if (!seen[e.cat]) { seen[e.cat] = 1; cats.push(e.cat) } });
   if (catFilter && !seen[catFilter]) catFilter = '';
-  if (cats.length < 2 && !catFilter) { el.hidden = true; el.innerHTML = ''; return }
+  if (dayFilter && dayFilter.slice(0, 7) !== M()) dayFilter = '';
+  if (cats.length < 2 && !catFilter && !dayFilter) { el.hidden = true; el.innerHTML = ''; return }
   el.hidden = false;
-  var html = '<button type="button" class="f-chip' + (!catFilter ? ' on' : '') + '" data-fcat="">' + esc(t('cats.filterClear')) + '</button>';
-  html += cats.map(function (c) {
-    return '<button type="button" class="f-chip' + (catFilter === c ? ' on' : '') + '" data-fcat="' + esc(c) + '">' + esc(tCat(c)) + '</button>';
-  }).join('');
+  var html = '';
+  if (dayFilter) {
+    html += '<button type="button" class="f-chip day-chip" data-dayclear="1">📅 ' + esc(t('cal.dayFilterChip', formatDayMonthCompact(dayFilter))) + ' ✕</button>';
+  }
+  if (cats.length >= 2 || catFilter) {
+    html += '<button type="button" class="f-chip' + (!catFilter ? ' on' : '') + '" data-fcat="">' + esc(t('cats.filterClear')) + '</button>';
+    html += cats.map(function (c) {
+      return '<button type="button" class="f-chip' + (catFilter === c ? ' on' : '') + '" data-fcat="' + esc(c) + '">' + esc(tCat(c)) + '</button>';
+    }).join('');
+  }
   el.innerHTML = html;
 }
 
@@ -470,6 +548,504 @@ function renderExpenses() {
   $('list').innerHTML = html.join('');
 }
 
+/* ---------- calendar ---------- */
+function calLoc() { return LANG === 'ar' ? 'ar-EG' : 'en-US' }
+function isoDate(y, m, d) {
+  return y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+}
+function formatMonthYear(ym) {
+  var p = ym.split('-');
+  try {
+    return new Intl.DateTimeFormat(calLoc(), { month: 'long', year: 'numeric' }).format(new Date(+p[0], +p[1] - 1, 1));
+  } catch (e) { return ym; }
+}
+function formatShortMonthDay(iso) {
+  var p = iso.split('-');
+  try {
+    return new Intl.DateTimeFormat(calLoc(), { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(+p[0], +p[1] - 1, +p[2]));
+  } catch (e) { return iso; }
+}
+function formatDayMonthCompact(iso) {
+  var p = iso.split('-');
+  try {
+    return new Intl.DateTimeFormat(calLoc(), { day: 'numeric', month: 'short' }).format(new Date(+p[0], +p[1] - 1, +p[2]));
+  } catch (e) { return iso; }
+}
+function formatFullDay(iso) {
+  var p = iso.split('-');
+  try {
+    return new Intl.DateTimeFormat(calLoc(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(+p[0], +p[1] - 1, +p[2]));
+  } catch (e) { return iso; }
+}
+function compactNum(n) {
+  var v = Math.round(n);
+  try {
+    return new Intl.NumberFormat(calLoc(), { notation: 'compact', maximumFractionDigits: 1 }).format(v);
+  } catch (e) {
+    return v >= 1000 ? (v / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : fmt(v);
+  }
+}
+function relDayLabel(iso) {
+  var t0 = today();
+  if (iso === t0) return t('cal.today');
+  var a = new Date(t0 + 'T00:00:00'), b = new Date(iso + 'T00:00:00');
+  var diff = Math.round((b - a) / 86400000);
+  if (diff === -1) return t('expenses.yesterday');
+  if (diff === 1) return t('cal.tomorrow');
+  if (diff > 1) return t('cal.inDays', diff);
+  return t('cal.daysAgo', -diff);
+}
+function fixedEffectiveDay(f, dim) {
+  if (!f.day || f.day <= 0) return 0;
+  return Math.min(f.day, dim);
+}
+function updateMonthPill() {
+  var lbl = $('mpLabel');
+  if (!lbl) return;
+  var m = M();
+  var active = calSelectedDate && calSelectedDate.slice(0, 7) === m ? calSelectedDate : m + '-01';
+  lbl.textContent = formatShortMonthDay(active);
+}
+function setMonth(ym, preferredDay) {
+  if (!/^\d{4}-\d{2}$/.test(ym)) return;
+  var parts = ym.split('-'), y = +parts[0], mo = +parts[1];
+  var dim = new Date(y, mo, 0).getDate();
+  var curYm = today().slice(0, 7);
+  $('month').value = ym;
+  if (preferredDay) {
+    calSelectedDate = isoDate(y, mo, Math.min(Math.max(preferredDay, 1), dim));
+  } else if (ym === curYm) {
+    calSelectedDate = today();
+  } else {
+    var curDay = calSelectedDate ? +calSelectedDate.slice(8) : 1;
+    calSelectedDate = isoDate(y, mo, Math.min(Math.max(curDay || 1, 1), dim));
+  }
+  if (dayFilter && dayFilter.slice(0, 7) !== ym) dayFilter = '';
+  updateMonthPill();
+  load().catch(function () {});
+}
+function shiftMonth(delta) {
+  var p = M().split('-'), d = new Date(+p[0], +p[1] - 1 + delta, 1);
+  setMonth(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'));
+}
+function selectCalDate(iso) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return;
+  var ym = iso.slice(0, 7);
+  if (ym !== M()) {
+    setMonth(ym, +iso.slice(8));
+    return;
+  }
+  calSelectedDate = iso;
+  updateMonthPill();
+  if (calMeta) renderCalendar(calMeta);
+}
+function openMonthPop(anchor) {
+  var pop = $('monthPop'), back = $('monthPopBack');
+  if (!pop || !back) return;
+  popYear = +M().slice(0, 4);
+  renderMonthPop();
+  pop.hidden = false; back.hidden = false;
+  if ($('mpTrigger')) $('mpTrigger').setAttribute('aria-expanded', 'true');
+  var r = (anchor || $('monthPillWrap')).getBoundingClientRect();
+  pop.style.left = '0px'; pop.style.top = '0px';
+  var pr = pop.getBoundingClientRect(), pad = 10;
+  var left = Math.min(Math.max(r.left + r.width / 2 - pr.width / 2, pad), window.innerWidth - pr.width - pad);
+  var top = r.bottom + 8;
+  if (top + pr.height > window.innerHeight - pad) top = Math.max(pad, window.innerHeight - pr.height - pad);
+  pop.style.left = Math.max(left, pad) + 'px';
+  pop.style.top = top + 'px';
+}
+function closeMonthPop() {
+  if ($('monthPop')) $('monthPop').hidden = true;
+  if ($('monthPopBack')) $('monthPopBack').hidden = true;
+  if ($('mpTrigger')) $('mpTrigger').setAttribute('aria-expanded', 'false');
+}
+function renderMonthPop() {
+  if ($('mpYearVal')) $('mpYearVal').textContent = LANG === 'ar' ? popYear.toLocaleString('ar-EG', { useGrouping: false }) : String(popYear);
+  var grid = $('mpMonthsGrid');
+  if (!grid) return;
+  var activeYm = M(), nowYm = today().slice(0, 7), html = [];
+  for (var mo = 1; mo <= 12; mo++) {
+    var ym = popYear + '-' + String(mo).padStart(2, '0');
+    var label;
+    try { label = new Intl.DateTimeFormat(calLoc(), { month: 'short' }).format(new Date(popYear, mo - 1, 1)); }
+    catch (e) { label = String(mo); }
+    html.push('<button type="button" class="mp-mbtn' + (ym === activeYm ? ' on' : '') + (ym === nowYm ? ' now' : '') + '" data-popm="' + ym + '">' + esc(label) + '</button>');
+  }
+  grid.innerHTML = html.join('');
+}
+
+function buildCalMaps(Y, Mo, dim) {
+  var m = isoDate(Y, Mo, 1).slice(0, 7);
+  var expByDay = {}, spentByDay = {}, incByDay = {}, incSumByDay = {}, fixByDay = {};
+  D.expenses.forEach(function (e) {
+    if (!e.date || e.date.slice(0, 7) !== m) return;
+    var d = +e.date.slice(8);
+    if (!expByDay[d]) expByDay[d] = [];
+    expByDay[d].push(e);
+    spentByDay[d] = (spentByDay[d] || 0) + e.amount;
+  });
+  (D.incomeEntries || []).forEach(function (i) {
+    if (!i.date || i.date.slice(0, 7) !== m) return;
+    var d = +i.date.slice(8);
+    if (!incByDay[d]) incByDay[d] = [];
+    incByDay[d].push(i);
+    incSumByDay[d] = (incSumByDay[d] || 0) + i.amount;
+  });
+  (D.fixed || []).forEach(function (f) {
+    var d = fixedEffectiveDay(f, dim);
+    if (d > 0) {
+      if (!fixByDay[d]) fixByDay[d] = [];
+      fixByDay[d].push(f);
+    }
+  });
+  return { expByDay: expByDay, spentByDay: spentByDay, incByDay: incByDay, incSumByDay: incSumByDay, fixByDay: fixByDay };
+}
+
+function renderCalendar(meta) {
+  if (!$('calendarSec')) return;
+  calMeta = meta;
+  var Y = meta.Y, Mo = meta.Mo, dim = meta.dim, t0 = meta.t0, cur = meta.cur;
+  var m = isoDate(Y, Mo, 1).slice(0, 7);
+  if (!calSelectedDate || calSelectedDate.slice(0, 7) !== m) {
+    calSelectedDate = (m === cur ? t0 : m + '-01');
+  }
+  updateMonthPill();
+  if ($('calMonthTitle')) $('calMonthTitle').textContent = formatMonthYear(m);
+  if ($('calSelectedPill')) $('calSelectedPill').textContent = formatDayMonthCompact(calSelectedDate);
+
+  var maps = buildCalMaps(Y, Mo, dim);
+  var activeDays = 0, peakDay = 0, peakVal = 0, maxDaySpend = 0;
+  for (var d = 1; d <= dim; d++) {
+    var s = maps.spentByDay[d] || 0;
+    if (s > 0) {
+      activeDays++;
+      maxDaySpend = Math.max(maxDaySpend, s);
+      if (s > peakVal) { peakVal = s; peakDay = d; }
+    }
+  }
+  var elapsed = m === cur ? Math.max(+t0.slice(8), 1) : (m < cur ? dim : 1);
+  var avgDay = meta.spent / elapsed;
+  var dailyAllow = meta.left > 0 ? Math.max(meta.daily, 0) : 0;
+  var targetBudget = Math.max(D.income - (D.income * D.savePct / 100) - meta.fTotal, 0);
+  var pace = dailyAllow > 0 ? dailyAllow : (targetBudget > 0 ? targetBudget / dim : 0);
+
+  /* KPI strip */
+  var peakIso = peakDay ? isoDate(Y, Mo, peakDay) : '';
+  $('calSummary').innerHTML =
+    '<div class="cal-kpi"><small>' + esc(t('cal.activeDays')) + '</small><b>' + fmt(activeDays) + ' / ' + fmt(dim) + '</b></div>' +
+    '<div class="cal-kpi"><small>' + esc(t('cal.dailyAvg')) + '</small><b>' + money(avgDay) + '</b></div>' +
+    (peakDay
+      ? '<button type="button" class="cal-kpi clickable" data-calpick="' + peakIso + '"><small>' + esc(t('cal.peakDay')) + '</small><b>' + money(peakVal) + ' <span class="kpi-sub">· ' + esc(formatDayMonthCompact(peakIso)) + '</span></b></button>'
+      : '<div class="cal-kpi"><small>' + esc(t('cal.peakDay')) + '</small><b>' + esc(t('cal.noSpend')) + '</b></div>') +
+    '<div class="cal-kpi"><small>' + esc(t('cal.dailyPace')) + '</small><b>' + (meta.left > 0 ? money(dailyAllow) : esc(t('hero.monthOver'))) + '</b></div>';
+
+  /* View switch & layer filter state */
+  var isMonth = calView === 'month', isWeek = calView === 'week', isAgenda = calView === 'agenda';
+  $('calGridView').hidden = !isMonth;
+  if ($('calWeekView')) $('calWeekView').hidden = !isWeek;
+  $('calAgendaView').hidden = !isAgenda;
+  $('calViewMonthBtn').classList.toggle('on', isMonth);
+  $('calViewMonthBtn').setAttribute('aria-selected', String(isMonth));
+  if ($('calViewWeekBtn')) {
+    $('calViewWeekBtn').classList.toggle('on', isWeek);
+    $('calViewWeekBtn').setAttribute('aria-selected', String(isWeek));
+  }
+  $('calViewAgendaBtn').classList.toggle('on', isAgenda);
+  $('calViewAgendaBtn').setAttribute('aria-selected', String(isAgenda));
+  var lBtns = document.querySelectorAll('[data-callayer]');
+  for (var li = 0; li < lBtns.length; li++) lBtns[li].classList.toggle('on', lBtns[li].dataset.callayer === calLayer);
+
+  var showExp = calLayer === 'all' || calLayer === 'expenses';
+  var showFix = calLayer === 'all' || calLayer === 'fixed';
+  var showInc = calLayer === 'all' || calLayer === 'income';
+
+  /* Weekdays (Sat-Fri for Arabic, Sun-Sat for English) */
+  var weekStart = LANG === 'ar' ? 6 : 0;
+  var wdHtml = [];
+  for (var w = 0; w < 7; w++) {
+    var dow = (weekStart + w) % 7;
+    // 2026-12-06 is Sunday (dow 0)
+    var refDate = new Date(2026, 11, 6 + dow);
+    var wLbl;
+    try { wLbl = new Intl.DateTimeFormat(calLoc(), { weekday: 'short' }).format(refDate); }
+    catch (e) { wLbl = String(dow); }
+    wdHtml.push('<span>' + esc(wLbl) + '</span>');
+  }
+  $('calWeekdays').innerHTML = wdHtml.join('');
+
+  /* Month Grid */
+  var firstDow = new Date(Y, Mo - 1, 1).getDay();
+  var lead = (firstDow - weekStart + 7) % 7;
+  var totalCells = Math.ceil((lead + dim) / 7) * 7;
+  var prevMonthLast = new Date(Y, Mo - 1, 0).getDate();
+  var prevY = Mo === 1 ? Y - 1 : Y, prevMo = Mo === 1 ? 12 : Mo - 1;
+  var nextY = Mo === 12 ? Y + 1 : Y, nextMo = Mo === 12 ? 1 : Mo + 1;
+  var cells = [];
+
+  for (var i = 0; i < totalCells; i++) {
+    var dayNum, cellIso, isOut = false;
+    if (i < lead) {
+      isOut = true;
+      dayNum = prevMonthLast - lead + i + 1;
+      cellIso = isoDate(prevY, prevMo, dayNum);
+    } else if (i >= lead + dim) {
+      isOut = true;
+      dayNum = i - (lead + dim) + 1;
+      cellIso = isoDate(nextY, nextMo, dayNum);
+    } else {
+      dayNum = i - lead + 1;
+      cellIso = isoDate(Y, Mo, dayNum);
+    }
+
+    if (isOut) {
+      cells.push('<button type="button" class="cal-day is-out" data-caldate="' + cellIso + '" role="gridcell" aria-selected="false" aria-label="' + esc(formatFullDay(cellIso)) + '">' +
+        '<div class="cd-top"><span class="cd-num">' + fmt(dayNum) + '</span></div>' +
+        '<div class="cd-mid"></div><div class="cd-dots"></div></button>');
+      continue;
+    }
+
+    var dayExp = showExp ? (maps.expByDay[dayNum] || []) : [];
+    var daySpent = showExp ? (maps.spentByDay[dayNum] || 0) : 0;
+    var dayInc = showInc ? (maps.incSumByDay[dayNum] || 0) : 0;
+    var dayFix = showFix ? (maps.fixByDay[dayNum] || []) : [];
+    var hasUnpaid = dayFix.some(function (f) { return !f.paid });
+    var hasPaid = dayFix.some(function (f) { return f.paid });
+
+    var heat = 0;
+    if (daySpent > 0) {
+      if (pace > 0) {
+        if (daySpent <= pace * 0.6) heat = 1;
+        else if (daySpent <= pace * 1.15) heat = 2;
+        else if (daySpent <= pace * 1.75) heat = 3;
+        else heat = 4;
+      } else if (maxDaySpend > 0) {
+        var r = daySpent / maxDaySpend;
+        heat = r <= 0.25 ? 1 : (r <= 0.55 ? 2 : (r <= 0.85 ? 3 : 4));
+      } else {
+        heat = 1;
+      }
+    }
+
+    var seenC = {}, catDots = [];
+    for (var j = 0; j < dayExp.length && catDots.length < 3; j++) {
+      var c = dayExp[j].cat;
+      if (!seenC[c]) { seenC[c] = 1; catDots.push('<i class="cd-dot" style="background:' + catColor(c) + '"></i>'); }
+    }
+    if (hasUnpaid) catDots.push('<i class="cd-dot due"></i>');
+    else if (hasPaid) catDots.push('<i class="cd-dot paid"></i>');
+    if (dayInc > 0) catDots.push('<i class="cd-dot inc"></i>');
+
+    var isToday = cellIso === t0;
+    var isSel = cellIso === calSelectedDate;
+    var ariaParts = [formatFullDay(cellIso)];
+    if (daySpent > 0) ariaParts.push(money(daySpent));
+    if (dayInc > 0) ariaParts.push('+' + money(dayInc));
+    if (dayFix.length) ariaParts.push(dayFix.map(function (f) { return f.name }).join(', '));
+    var barRef = maxDaySpend > 0 ? maxDaySpend : (pace > 0 ? pace * 1.5 : 1);
+    var barPct = daySpent > 0 ? Math.min(100, Math.max(10, Math.round((daySpent / barRef) * 100))) : 0;
+
+    cells.push('<button type="button" class="cal-day' + (isToday ? ' is-today' : '') + (isSel ? ' is-selected' : '') + '"' +
+      (heat ? ' data-heat="' + heat + '"' : '') +
+      ' data-caldate="' + cellIso + '" role="gridcell" aria-selected="' + isSel + '" aria-label="' + esc(ariaParts.join(' · ')) + '">' +
+      '<div class="cd-top"><span class="cd-num">' + fmt(dayNum) + '</span>' +
+      (dayInc > 0 ? '<span class="cd-inc-tag">+' + esc(compactNum(dayInc)) + '</span>' : '') + '</div>' +
+      '<div class="cd-mid">' + (daySpent > 0 ? '<span class="cd-amt">' + esc(compactNum(daySpent)) + '</span>' +
+        '<div class="cd-bar"><i style="width:' + barPct + '%"></i></div>' : '') + '</div>' +
+      '<div class="cd-dots">' + catDots.join('') + '</div></button>');
+  }
+  $('calGrid').innerHTML = cells.join('');
+
+  /* Week Strip View */
+  if ($('calWeekView')) {
+    var selDt = new Date(calSelectedDate + 'T00:00:00');
+    var selDiff = (selDt.getDay() - weekStart + 7) % 7;
+    var wkStartDt = new Date(selDt);
+    wkStartDt.setDate(selDt.getDate() - selDiff);
+    var wkEndDt = new Date(wkStartDt);
+    wkEndDt.setDate(wkStartDt.getDate() + 6);
+    var wkStartIso = isoDate(wkStartDt.getFullYear(), wkStartDt.getMonth() + 1, wkStartDt.getDate());
+    var wkEndIso = isoDate(wkEndDt.getFullYear(), wkEndDt.getMonth() + 1, wkEndDt.getDate());
+    var wkDaysHtml = [];
+    for (var wd = 0; wd < 7; wd++) {
+      var curD = new Date(wkStartDt);
+      curD.setDate(wkStartDt.getDate() + wd);
+      var wIso = isoDate(curD.getFullYear(), curD.getMonth() + 1, curD.getDate());
+      var wOut = wIso.slice(0, 7) !== m;
+      var wNum = curD.getDate();
+      var wExp = !wOut && showExp ? (maps.expByDay[wNum] || []) : [];
+      var wSpent = !wOut && showExp ? (maps.spentByDay[wNum] || 0) : 0;
+      var wInc = !wOut && showInc ? (maps.incSumByDay[wNum] || 0) : 0;
+      var wFix = !wOut && showFix ? (maps.fixByDay[wNum] || []) : [];
+      var wDots = [], wSeen = {};
+      for (var wj = 0; wj < wExp.length && wDots.length < 3; wj++) {
+        var wc = wExp[wj].cat;
+        if (!wSeen[wc]) { wSeen[wc] = 1; wDots.push('<i class="cd-dot" style="background:' + catColor(wc) + '"></i>'); }
+      }
+      if (wFix.some(function (f) { return !f.paid })) wDots.push('<i class="cd-dot due"></i>');
+      else if (wFix.some(function (f) { return f.paid })) wDots.push('<i class="cd-dot paid"></i>');
+      if (wInc > 0) wDots.push('<i class="cd-dot inc"></i>');
+      var wName;
+      try { wName = new Intl.DateTimeFormat(calLoc(), { weekday: 'short' }).format(curD); }
+      catch (e) { wName = ''; }
+      wkDaysHtml.push('<button type="button" class="cw-day' + (wOut ? ' is-out' : '') + (wIso === t0 ? ' is-today' : '') + (wIso === calSelectedDate ? ' is-selected' : '') + '" data-caldate="' + wIso + '">' +
+        '<span class="cw-wk">' + esc(wName) + '</span>' +
+        '<span class="cw-num">' + fmt(wNum) + '</span>' +
+        '<span class="cw-amt">' + (wSpent > 0 ? esc(compactNum(wSpent)) : (wInc > 0 ? '+' + esc(compactNum(wInc)) : '—')) + '</span>' +
+        '<div class="cd-dots">' + wDots.join('') + '</div></button>');
+    }
+    $('calWeekView').innerHTML = '<div class="cw-head">' +
+      '<button type="button" class="cal-nav-btn" id="calPrevWeek" aria-label="' + esc(t('cal.prevWeek')) + '">‹</button>' +
+      '<b>' + esc(formatDayMonthCompact(wkStartIso)) + ' — ' + esc(formatDayMonthCompact(wkEndIso)) + '</b>' +
+      '<button type="button" class="cal-nav-btn" id="calNextWeek" aria-label="' + esc(t('cal.nextWeek')) + '">›</button>' +
+      '</div><div class="cw-strip">' + wkDaysHtml.join('') + '</div>';
+  }
+
+  /* Agenda View */
+  var agHtml = [];
+  for (var ad = 1; ad <= dim; ad++) {
+    var aIso = isoDate(Y, Mo, ad);
+    var aExp = showExp ? (maps.expByDay[ad] || []) : [], aInc = showInc ? (maps.incByDay[ad] || []) : [], aFix = showFix ? (maps.fixByDay[ad] || []) : [];
+    if (!aExp.length && !aInc.length && !aFix.length && aIso !== t0) continue;
+    var aSpent = showExp ? (maps.spentByDay[ad] || 0) : 0, aIncSum = showInc ? (maps.incSumByDay[ad] || 0) : 0;
+    var summaryBits = [];
+    if (aExp.length) summaryBits.push(t('cal.itemsCount', aExp.length));
+    if (aFix.length) summaryBits.push(aFix.map(function (f) { return f.name }).join(' · '));
+    if (!summaryBits.length && aInc.length) summaryBits.push(t('cal.dayIncome'));
+    if (!summaryBits.length) summaryBits.push(t('cal.noSpend'));
+
+    var wkShort;
+    try { wkShort = new Intl.DateTimeFormat(calLoc(), { weekday: 'short' }).format(new Date(Y, Mo - 1, ad)); }
+    catch (e) { wkShort = ''; }
+
+    agHtml.push('<button type="button" class="ag-row' + (aIso === calSelectedDate ? ' on' : '') + (aIso === t0 ? ' today' : '') + '" data-caldate="' + aIso + '">' +
+      '<div class="ag-date"><b>' + fmt(ad) + '</b><small>' + esc(wkShort) + '</small></div>' +
+      '<div class="ag-mid"><b>' + esc(relDayLabel(aIso)) + '</b><small>' + esc(summaryBits.join(' · ')) + '</small></div>' +
+      '<div class="ag-amt">' +
+      (aSpent > 0 ? '<b>' + money(aSpent) + '</b>' : '') +
+      (aIncSum > 0 ? '<small>+' + money(aIncSum) + '</small>' : '') +
+      '</div></button>');
+  }
+  $('calAgendaView').innerHTML = agHtml.length ? agHtml.join('') : '<div class="empty">' + esc(t('cal.agendaEmpty')) + '</div>';
+
+  renderDayPanel(meta, maps, pace);
+}
+
+function renderDayPanel(meta, maps, pace) {
+  var panel = $('calDayPanel');
+  if (!panel) return;
+  var iso = calSelectedDate, d = +iso.slice(8);
+  var dayExp = maps.expByDay[d] || [];
+  var dayInc = maps.incByDay[d] || [];
+  var dayFix = maps.fixByDay[d] || [];
+  var daySpent = maps.spentByDay[d] || 0;
+  var dayIncSum = maps.incSumByDay[d] || 0;
+  var dayFixSum = dayFix.reduce(function (a, f) { return a + f.amount }, 0);
+  var isFiltered = dayFilter === iso;
+
+  var html = [];
+  html.push('<div class="cdp-head">' +
+    '<button type="button" class="cdp-nav" id="calPrevDay" aria-label="' + esc(t('cal.prevDay')) + '" title="' + esc(t('cal.prevDay')) + '">‹</button>' +
+    '<div class="cdp-date"><b>' + esc(formatFullDay(iso)) + '</b><small>' + esc(relDayLabel(iso)) + '</small></div>' +
+    '<button type="button" class="cdp-nav" id="calNextDay" aria-label="' + esc(t('cal.nextDay')) + '" title="' + esc(t('cal.nextDay')) + '">›</button>' +
+    '</div>');
+
+  html.push('<div class="cdp-kpis">' +
+    '<div class="cdp-kpi"><small>' + esc(t('cal.daySpent')) + '</small><b>' + money(daySpent) + '</b></div>' +
+    '<div class="cdp-kpi"><small>' + esc(t('cal.dayIncome')) + '</small><b class="pos">' + (dayIncSum > 0 ? '+' + money(dayIncSum) : money(0)) + '</b></div>' +
+    '<div class="cdp-kpi"><small>' + esc(t('cal.dayFixed')) + '</small><b>' + money(dayFixSum) + '</b></div>' +
+    '</div>');
+
+  if (pace > 0 && daySpent > 0) {
+    var within = daySpent <= pace;
+    html.push('<div class="cdp-pace ' + (within ? 'ok' : 'over') + '">' +
+      '<span>' + esc(within ? t('cal.withinPace') : t('cal.abovePace')) + '</span>' +
+      '<span>' + money(daySpent) + ' / ' + money(pace) + '</span></div>');
+  }
+
+  html.push('<div class="cdp-actions">' +
+    '<button type="button" class="btn soft sm" id="calAddExpBtn">' + esc(t('cal.addExpenseDay')) + '</button>' +
+    '<button type="button" class="btn ghost sm" id="calAddIncBtn">' + esc(t('cal.addIncomeDay')) + '</button>' +
+    '<button type="button" class="btn ghost sm' + (isFiltered ? ' is-active' : '') + '" id="calFilterBtn">' + esc(t(isFiltered ? 'cal.filterDayActive' : 'cal.filterDay')) + '</button>' +
+    '</div>');
+
+  if (daySpent > 0 && dayExp.length) {
+    var dayCatTot = {};
+    dayExp.forEach(function (e) { dayCatTot[e.cat] = (dayCatTot[e.cat] || 0) + e.amount });
+    var dayCats = Object.keys(dayCatTot).sort(function (a, b) { return dayCatTot[b] - dayCatTot[a] });
+    html.push('<div class="cdp-mix"><div class="cdp-mix-head"><span>' + esc(t('cal.dayMix')) + '</span><span>' + esc(tCat(dayCats[0])) + ' ' + Math.round(dayCatTot[dayCats[0]] / daySpent * 100) + '%</span></div>' +
+      '<div class="cdp-mix-bar">' + dayCats.map(function (c) {
+        return '<i style="width:' + (dayCatTot[c] / daySpent * 100).toFixed(1) + '%;background:' + catColor(c) + '" title="' + esc(tCat(c) + ': ' + money(dayCatTot[c])) + '"></i>';
+      }).join('') + '</div></div>');
+  }
+
+  if (CATS.length) {
+    if (!calInlineCat || CATS.indexOf(calInlineCat) < 0) calInlineCat = catSel || CATS[0];
+    html.push('<div class="cdp-quick"><div class="cdp-quick-title">' + esc(t('cal.quickAddTitle')) + '</div>' +
+      '<div class="cdp-qcats">' + CATS.map(function (c) {
+        return '<button type="button" class="cdp-qchip' + (c === calInlineCat ? ' on' : '') + '" data-calqcat="' + esc(c) + '">' + icon(c) + ' ' + esc(tCat(c)) + '</button>';
+      }).join('') + '</div>' +
+      '<div class="cdp-qrow">' +
+      '<input type="number" id="calQuickAmt" class="cdp-qamt" min="0" inputmode="decimal" placeholder="' + esc(t('cal.quickAddPh')) + '" aria-label="' + esc(t('cal.quickAddPh')) + '">' +
+      '<input id="calQuickNote" class="cdp-qnote" maxlength="200" placeholder="' + esc(t('cal.quickNotePh')) + '" aria-label="' + esc(t('cal.quickNotePh')) + '">' +
+      '<button type="button" class="btn sm" id="calQuickSave">' + esc(t('cal.quickSave')) + '</button>' +
+      '</div></div>');
+  }
+
+  if (dayFix.length) {
+    html.push('<div class="cdp-group"><div class="cdp-gtitle"><span>' + esc(t('cal.dayFixedList')) + '</span><span>' + dayFix.length + '</span></div><div class="cdp-list">');
+    dayFix.forEach(function (f) {
+      var note = f.day > meta.dim ? t('cal.dueEndOfMonth', f.day) : (f.user && D.members && D.members.length > 1 ? f.user : '');
+      html.push('<div class="cdp-item">' +
+        '<div class="ico" style="background:var(--warn-l);color:var(--warn)">📅</div>' +
+        '<div class="g"><b>' + esc(f.name) + '</b>' + (note ? '<small>' + esc(note) + '</small>' : '') + '</div>' +
+        '<span class="cdp-badge ' + (f.paid ? 'paid' : 'due') + '">' + esc(t(f.paid ? 'cal.paidBadge' : 'cal.unpaidBadge')) + '</span>' +
+        '<span class="amt">' + money(f.amount) + '</span>' +
+        '<input type="checkbox" data-pay="' + f.id + '"' + (f.paid ? ' checked' : '') + ' aria-label="' + esc(t('fixed.payAria', f.name)) + '" style="width:18px;height:18px;accent-color:var(--ac);flex:none">' +
+        '</div>');
+    });
+    html.push('</div></div>');
+  }
+
+  if (dayInc.length) {
+    html.push('<div class="cdp-group"><div class="cdp-gtitle"><span>' + esc(t('cal.dayIncomeList')) + '</span><span>' + dayInc.length + '</span></div><div class="cdp-list">');
+    dayInc.forEach(function (i) {
+      var who = i.user && D.members && D.members.length > 1 ? i.user : '';
+      html.push('<div class="cdp-item">' +
+        '<div class="ico" style="background:var(--ac-l);color:var(--ac-ink)">💵</div>' +
+        '<div class="g"><b>' + esc(i.note || t('income.noteDefault')) + '</b>' + (who ? '<small>' + esc(who) + '</small>' : '') + '</div>' +
+        '<span class="amt pos">+' + money(i.amount) + '</span>' +
+        '<div class="acts"><button class="btn danger" type="button" data-idel="' + i.id + '" aria-label="' + esc(t('income.deleteAria')) + '">' + ICO_DEL + '</button></div>' +
+        '</div>');
+    });
+    html.push('</div></div>');
+  }
+
+  if (dayExp.length) {
+    html.push('<div class="cdp-group"><div class="cdp-gtitle"><span>' + esc(t('cal.dayExpenses')) + '</span><span>' + dayExp.length + '</span></div><div class="cdp-list">');
+    dayExp.forEach(function (e) {
+      var who = e.user && D.members && D.members.length > 1 ? e.user : '';
+      var sub = [e.note || '', who].filter(Boolean).join(' · ');
+      html.push('<div class="cdp-item">' +
+        '<div class="ico" style="background:' + catColor(e.cat) + '1a;color:' + catColor(e.cat) + '">' + icon(e.cat) + '</div>' +
+        '<div class="g"><b>' + esc(tCat(e.cat)) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>' +
+        '<span class="amt">' + money(e.amount) + '</span>' +
+        '<div class="acts">' +
+        '<button class="btn ghost sm" type="button" data-eedit="' + e.id + '" aria-label="' + esc(t('expenses.editAria')) + '">' + ICO_EDIT + '</button>' +
+        '<button class="btn danger" type="button" data-edel="' + e.id + '" aria-label="' + esc(t('expenses.deleteAria')) + '">' + ICO_DEL + '</button>' +
+        '</div></div>');
+    });
+    html.push('</div></div>');
+  }
+
+  if (!dayFix.length && !dayInc.length && !dayExp.length) {
+    html.push('<div class="cdp-empty"><p>' + esc(t('cal.dayEmpty')) + '</p>' +
+      '<button type="button" class="btn soft sm" id="calEmptyAddBtn">' + esc(t('cal.dayEmptyCta')) + '</button></div>');
+  }
+
+  panel.innerHTML = html.join('');
+}
+
 function updateChartInfo(idx) {
   var el = $('chartInfo');
   if (!el) return;
@@ -482,10 +1058,11 @@ function updateChartInfo(idx) {
   for (var i = 0; i < cols.length; i++) cols[i].classList.toggle('on', i === idx);
   var h = HISTORY[idx], total = h.spent + h.fixedTotal, net = h.income - total;
   var label = h.month.slice(5) + '/' + h.month.slice(2, 4);
-  el.innerHTML = '<b>' + esc(label) + '</b>' +
+  el.innerHTML = '<div class="chart-info-vals"><b>' + esc(label) + '</b>' +
     '<span>' + esc(t('chart.incomeTitle', money(h.income))) + '</span>' +
     '<span>' + esc(t('chart.spentTitle', money(total))) + '</span>' +
-    '<span class="' + (net < 0 ? 'neg' : 'pos') + '">' + esc(t('chart.net', money(net))) + '</span>';
+    '<span class="' + (net < 0 ? 'neg' : 'pos') + '">' + esc(t('chart.net', money(net))) + '</span></div>' +
+    (h.month !== M() ? '<button type="button" class="chart-jump" data-jumpmonth="' + esc(h.month) + '">' + esc(t('chart.openMonth')) + '</button>' : '');
 }
 
 function renderChart() {
@@ -637,7 +1214,155 @@ function cancelEdit() {
 }
 
 /* ---------- events ---------- */
-$('month').onchange = load;
+$('mpPrev').onclick = function () { shiftMonth(-1) };
+$('mpNext').onclick = function () { shiftMonth(1) };
+$('mpTrigger').onclick = function () {
+  if ($('monthPop').hidden) openMonthPop($('monthPillWrap'));
+  else closeMonthPop();
+};
+$('monthPopBack').onclick = closeMonthPop;
+$('mpYearPrev').onclick = function () { popYear--; renderMonthPop() };
+$('mpYearNext').onclick = function () { popYear++; renderMonthPop() };
+$('mpMonthsGrid').addEventListener('click', function (ev) {
+  var b = ev.target.closest('[data-popm]');
+  if (!b) return;
+  closeMonthPop();
+  setMonth(b.dataset.popm);
+});
+$('mpTodayBtn').onclick = function () {
+  closeMonthPop();
+  setMonth(today().slice(0, 7), +today().slice(8));
+};
+$('mpJumpCal').onclick = function () {
+  closeMonthPop();
+  $('calendarSec').scrollIntoView({ block: 'start', behavior: 'smooth' });
+};
+
+$('calPrevMonth').onclick = function () { shiftMonth(-1) };
+$('calNextMonth').onclick = function () { shiftMonth(1) };
+$('calTodayBtn').onclick = function () { setMonth(today().slice(0, 7), +today().slice(8)) };
+$('calMonthPickBtn').onclick = function () { openMonthPop($('calMonthPickBtn')) };
+$('calViewMonthBtn').onclick = function () { calView = 'month'; if (calMeta) renderCalendar(calMeta) };
+if ($('calViewWeekBtn')) $('calViewWeekBtn').onclick = function () { calView = 'week'; if (calMeta) renderCalendar(calMeta) };
+$('calViewAgendaBtn').onclick = function () { calView = 'agenda'; if (calMeta) renderCalendar(calMeta) };
+
+async function saveInlineDayExpense() {
+  var amtEl = $('calQuickAmt');
+  if (!amtEl) return;
+  var a = +amtEl.value;
+  if (!(a > 0)) { amtEl.focus(); amtEl.style.borderColor = 'var(--bad)'; setTimeout(function () { amtEl.style.borderColor = '' }, 900); return }
+  var cat = calInlineCat || catSel || CATS[0];
+  var noteEl = $('calQuickNote');
+  try {
+    await post('/expenses', { amount: a, cat: cat, date: calSelectedDate, note: noteEl ? noteEl.value : '' });
+    await load();
+    toast(t('form.add') + ' ✓');
+  } catch (e) { alert(e.message) }
+}
+
+$('calendarSec').addEventListener('click', function (ev) {
+  var layer = ev.target.closest('[data-callayer]');
+  if (layer) { calLayer = layer.dataset.callayer; if (calMeta) renderCalendar(calMeta); return }
+  var qcat = ev.target.closest('[data-calqcat]');
+  if (qcat) {
+    calInlineCat = qcat.dataset.calqcat;
+    var qchips = $('calendarSec').querySelectorAll('[data-calqcat]');
+    for (var qi = 0; qi < qchips.length; qi++) qchips[qi].classList.toggle('on', qchips[qi].dataset.calqcat === calInlineCat);
+    return;
+  }
+  if (ev.target.closest('#calQuickSave')) { saveInlineDayExpense(); return }
+  if (ev.target.closest('#calPrevWeek') || ev.target.closest('#calNextWeek')) {
+    var wDelta = ev.target.closest('#calNextWeek') ? 7 : -7;
+    var wDt = new Date(calSelectedDate + 'T00:00:00');
+    wDt.setDate(wDt.getDate() + wDelta);
+    selectCalDate(isoDate(wDt.getFullYear(), wDt.getMonth() + 1, wDt.getDate()));
+    return;
+  }
+  var cell = ev.target.closest('[data-caldate]');
+  if (cell) { selectCalDate(cell.dataset.caldate); return }
+  var pick = ev.target.closest('[data-calpick]');
+  if (pick) { selectCalDate(pick.dataset.calpick); return }
+  if (ev.target.closest('#calPrevDay') || ev.target.closest('#calNextDay')) {
+    var delta = ev.target.closest('#calNextDay') ? 1 : -1;
+    var dt = new Date(calSelectedDate + 'T00:00:00');
+    dt.setDate(dt.getDate() + delta);
+    selectCalDate(isoDate(dt.getFullYear(), dt.getMonth() + 1, dt.getDate()));
+    return;
+  }
+  if (ev.target.closest('#calAddExpBtn') || ev.target.closest('#calEmptyAddBtn')) {
+    $('edate').value = calSelectedDate;
+    $('add').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    setTimeout(function () { $('eamt').focus() }, 350);
+    return;
+  }
+  if (ev.target.closest('#calAddIncBtn')) {
+    $('iDate').value = calSelectedDate;
+    $('incomeSec').classList.remove('folded');
+    var fb = $('incomeSec').querySelector('[data-fold]');
+    if (fb) fb.setAttribute('aria-expanded', 'true');
+    $('incomeSec').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    setTimeout(function () { $('iAmt').focus() }, 350);
+    return;
+  }
+  if (ev.target.closest('#calFilterBtn')) {
+    dayFilter = (dayFilter === calSelectedDate) ? '' : calSelectedDate;
+    if (calMeta) renderCalendar(calMeta);
+    renderExpenses();
+    if (dayFilter && window.innerWidth < 900) $('expenses').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+});
+
+$('calendarSec').addEventListener('keydown', function (ev) {
+  if (ev.key === 'Enter' && (ev.target.id === 'calQuickAmt' || ev.target.id === 'calQuickNote')) {
+    ev.preventDefault();
+    saveInlineDayExpense();
+  }
+});
+
+$('calGrid').addEventListener('keydown', function (ev) {
+  var cell = ev.target.closest('[data-caldate]');
+  if (!cell) return;
+  var step = 0;
+  var rtl = LANG === 'ar' ? -1 : 1;
+  if (ev.key === 'ArrowRight') step = 1 * rtl;
+  else if (ev.key === 'ArrowLeft') step = -1 * rtl;
+  else if (ev.key === 'ArrowDown') step = 7;
+  else if (ev.key === 'ArrowUp') step = -7;
+  else if (ev.key === 'Home') { ev.preventDefault(); selectCalDate(M() + '-01'); var h = $('calGrid').querySelector('[data-caldate="' + M() + '-01"]'); if (h) h.focus(); return }
+  else if (ev.key === 'End') { ev.preventDefault(); var p = M().split('-'), dim = new Date(+p[0], +p[1], 0).getDate(), endIso = isoDate(+p[0], +p[1], dim); selectCalDate(endIso); var en = $('calGrid').querySelector('[data-caldate="' + endIso + '"]'); if (en) en.focus(); return }
+  if (!step) return;
+  ev.preventDefault();
+  var dt = new Date(cell.dataset.caldate + 'T00:00:00');
+  dt.setDate(dt.getDate() + step);
+  var nextIso = isoDate(dt.getFullYear(), dt.getMonth() + 1, dt.getDate());
+  selectCalDate(nextIso);
+  setTimeout(function () {
+    var nextEl = $('calGrid').querySelector('[data-caldate="' + nextIso + '"]');
+    if (nextEl) nextEl.focus();
+  }, 0);
+});
+
+(function () {
+  var swipeStart = null;
+  function attachSwipe(el, onSwipe) {
+    if (!el) return;
+    el.addEventListener('pointerdown', function (ev) {
+      if (ev.pointerType === 'touch') swipeStart = { x: ev.clientX, y: ev.clientY, el: el };
+    });
+    el.addEventListener('pointerup', function (ev) {
+      if (!swipeStart || swipeStart.el !== el || ev.pointerType !== 'touch') { swipeStart = null; return }
+      var dx = ev.clientX - swipeStart.x, dy = ev.clientY - swipeStart.y;
+      swipeStart = null;
+      if (Math.abs(dx) >= 52 && Math.abs(dy) < 40) onSwipe((dx < 0 ? 1 : -1) * (LANG === 'ar' ? -1 : 1));
+    });
+  }
+  attachSwipe($('calGrid'), shiftMonth);
+  attachSwipe($('calWeekView'), function (dir) {
+    var dt = new Date(calSelectedDate + 'T00:00:00');
+    dt.setDate(dt.getDate() + dir * 7);
+    selectCalDate(isoDate(dt.getFullYear(), dt.getMonth() + 1, dt.getDate()));
+  });
+})();
 $('income').oninput = function () {
   D.baseIncome = Math.max(+this.value || 0, 0);
   D.income = D.baseIncome + (D.incomeEntries || []).reduce(function (a, i) { return a + i.amount }, 0);
@@ -708,7 +1433,10 @@ $('catChips').addEventListener('pointerleave', cancelLongPress);
 ['pointerup', 'pointercancel'].forEach(function (n) {
   document.addEventListener(n, cancelLongPress);
 });
-window.addEventListener('scroll', function () { cancelLongPress(); closeCatMenu() }, { passive: true });
+window.addEventListener('scroll', function () {
+  cancelLongPress(); closeCatMenu();
+  if ($('topBar')) $('topBar').classList.toggle('is-scrolled', window.scrollY > 12);
+}, { passive: true });
 
 $('catChips').addEventListener('selectstart', function (ev) { ev.preventDefault() });
 $('catChips').addEventListener('contextmenu', function (ev) {
@@ -739,12 +1467,13 @@ $('catMenuBack').addEventListener('click', function () {
   closeCatMenu();
 });
 document.addEventListener('keydown', function (ev) {
-  if (ev.key === 'Escape') { closeCatMenu(); closeConfirm(false); return }
+  if (ev.key === 'Escape') { closeCatMenu(); closeConfirm(false); closeMonthPop(); return }
   var tag = ev.target && ev.target.tagName;
   var typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
   if (typing || !$('login').hidden || !$('confirmDlg').hidden) return;
   if (ev.key === '/') { ev.preventDefault(); $('q').focus(); $('q').select() }
   else if (ev.key === 'n' || ev.key === 'N') { ev.preventDefault(); $('eamt').focus() }
+  else if (ev.key === 't' || ev.key === 'T') { ev.preventDefault(); setMonth(today().slice(0, 7), +today().slice(8)) }
 });
 $('confirmOk').onclick = function () { closeConfirm(true) };
 $('confirmCancel').onclick = function () { closeConfirm(false) };
@@ -787,12 +1516,31 @@ function toggleCatFilter(c) {
   renderExpenses();
 }
 $('expCatFilter').addEventListener('click', function (ev) {
+  if (ev.target.closest('[data-dayclear]')) {
+    dayFilter = '';
+    if (calMeta) renderCalendar(calMeta);
+    renderExpenses();
+    return;
+  }
   var b = ev.target.closest('[data-fcat]');
   if (!b) return;
   catFilter = b.dataset.fcat;
   renderCats(D.expenses.reduce(function (a, e) { return a + e.amount }, 0));
   renderExpenses();
 });
+if ($('catsDonut')) {
+  $('catsDonut').addEventListener('click', function (ev) {
+    var seg = ev.target.closest('[data-fcat]');
+    if (!seg) return;
+    toggleCatFilter(seg.dataset.fcat);
+  });
+}
+if ($('chartInfo')) {
+  $('chartInfo').addEventListener('click', function (ev) {
+    var jmp = ev.target.closest('[data-jumpmonth]');
+    if (jmp) setMonth(jmp.dataset.jumpmonth);
+  });
+}
 $('cats').addEventListener('click', function (ev) {
   var row = ev.target.closest('[data-fcat]');
   if (!row) return;
@@ -980,6 +1728,25 @@ document.addEventListener('click', async function (ev) {
     $('add').scrollIntoView({ block: 'start', behavior: 'smooth' });
     setTimeout(function () { $('eamt').focus() }, 350);
   }
+  var greconnect = ev.target.closest('[data-greconnect]');
+  if (greconnect) {
+    var email = greconnect.dataset.greconnect;
+    location.href = '/api/google/connect';
+    return;
+  }
+  var gdisconnect = ev.target.closest('[data-gdisconnect]');
+  if (gdisconnect) {
+    var email = gdisconnect.dataset.gdisconnect;
+    if (!(await askConfirm(t('settings.gmail.disconnect') + ' ' + email + '?', t('confirm.yes')))) return;
+    try {
+      await post('/api/google/disconnect', { email: email });
+      gmailMsg(t('settings.gmail.disconnect') + ' ✓', true);
+      await loadGmailAccounts();
+    } catch (e) {
+      gmailMsg(e.message);
+    }
+    return;
+  }
 });
 document.addEventListener('change', async function (ev) {
   var el = ev.target;
@@ -1079,7 +1846,7 @@ $('lp2').onkeydown = function (e) { if (e.key === 'Enter') $('lbtn').click() };
 $('logout').onclick = async function () {
   await fetch('/api/logout', { method: 'POST' });
   hadSession = false;
-  $('userName').hidden = true;
+  setUserName('');
   hideVerify();
   mode = 'login';
   $('login').hidden = false;
@@ -1096,9 +1863,14 @@ function fetchGoogleStatus() {
     if (s && s.enabled) { googleOn = true; updateLoginTexts() }
   }).catch(function () {});
 }
-$('gmailLink').onclick = function () {
-  if (!googleOn) { $('gmailMsg').className = 'err'; $('gmailMsg').textContent = t('err.googleNotConfigured'); return }
-  location.href = '/auth/google/login?link=true&returnUrl=' + encodeURIComponent(location.pathname);
+$('gmailLink').onclick = async function () {
+  if (!googleOn) { gmailMsg(t('err.googleNotConfigured')); return }
+  try {
+    gmailMsg(t('settings.gmail.connecting'));
+    location.href = '/api/google/connect';
+  } catch (e) {
+    gmailMsg(e.message);
+  }
 };
 function checkLoginError() {
   var p = new URLSearchParams(location.search);
@@ -1107,11 +1879,19 @@ function checkLoginError() {
   var ev = p.get('emailVerified');
   var ve = p.get('verifyError');
   var gl = p.get('gmailLinked');
+  var ge = p.get('gmailError');
   if (ev) justVerified = true;
   if (gl) {
-    var gm = $('gmailMsg');
-    gm.className = 'ok-msg';
-    gm.textContent = t('settings.gmail.linked');
+    gmailMsg(t('settings.gmail.linked'), true);
+    if ($('login').hidden) {
+      location.hash = '#settings';
+      $('secSec').open = true;
+      $('secSec').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+  }
+  if (ge) {
+    var key = ge;
+    gmailMsg(has(key) ? t(key) : ge);
     if ($('login').hidden) {
       location.hash = '#settings';
       $('secSec').open = true;
@@ -1132,7 +1912,7 @@ function checkLoginError() {
     $('login').hidden = false;
     showLerr(t('verify.failed'));
   }
-  if (err || reset || ve || ev || gl) history.replaceState(null, '', location.pathname);
+  if (err || reset || ve || ev || gl || ge) history.replaceState(null, '', location.pathname);
 }
 
 /* email verification wall */
@@ -1167,6 +1947,42 @@ function renderTfa() {
 function tfaMsg(msg, ok) {
   $('tfaMsg').className = ok ? 'ok-msg' : 'err';
   $('tfaMsg').textContent = msg || '';
+}
+
+function renderGmailAccounts() {
+  var container = $('gmailAccounts');
+  if (!container) return;
+  if (!gmailAccounts.length) {
+    container.innerHTML = '<p class="empty">' + esc(t('settings.gmail.noAccounts')) + '</p>';
+    return;
+  }
+  container.innerHTML = gmailAccounts.map(function (a) {
+    var statusHtml = a.needsReconnect
+      ? '<span class="status-badge warn">' + esc(t('settings.gmail.needsReconnect')) + '</span>'
+      : '<span class="status-badge ok">' + esc(t('settings.gmail.connected', a.googleEmail)) + '</span>';
+    var reconnectBtn = a.needsReconnect
+      ? '<button type="button" class="btn soft sm" data-greconnect="' + esc(a.googleEmail) + '">' + esc(t('settings.gmail.reconnect')) + '</button>'
+      : '';
+    return '<div class="gmail-account">' +
+      '<div class="gmail-account-info">' +
+      '<span class="gmail-email">' + esc(a.googleEmail) + '</span>' +
+      '<span class="gmail-date">' + esc(formatShortMonthDay(a.connectedAt.split('T')[0])) + '</span>' +
+      '</div>' +
+      '<div class="gmail-account-actions">' +
+      statusHtml +
+      reconnectBtn +
+      '<button type="button" class="btn ghost sm danger" data-gdisconnect="' + esc(a.googleEmail) + '">' + esc(t('settings.gmail.disconnect')) + '</button>' +
+      '</div>' +
+      '</div>';
+  }).join('');
+}
+
+function gmailMsg(msg, ok) {
+  var el = $('gmailMsg');
+  if (el) {
+    el.className = ok ? 'ok-msg' : 'err';
+    el.textContent = msg || '';
+  }
 }
 $('tfaStart').onclick = async function () {
   try {
@@ -1206,7 +2022,7 @@ $('logoutAll').onclick = async function () {
   try {
     await post('/logout-all');
     hadSession = false;
-    $('userName').hidden = true;
+    setUserName('');
     hideVerify();
     mode = 'login';
     $('login').hidden = false;
@@ -1269,7 +2085,7 @@ if ('IntersectionObserver' in window) {
     });
   }, { threshold: 0.15 }).observe($('add'));
 
-  var navSecs = ['#main', '#budgetSec', '#expenses', '#settings'];
+  var navSecs = ['#main', '#calendarSec', '#budgetSec', '#expenses', '#settings'];
   new IntersectionObserver(function (entries) {
     entries.forEach(function (ent) {
       if (ent.isIntersecting) setNavActive('#main');
@@ -1301,6 +2117,8 @@ function init() {
   setLangCookie();
   renderChips();
   $('month').value = today().slice(0, 7);
+  calSelectedDate = today();
+  updateMonthPill();
   $('edate').value = today();
   $('iDate').value = today();
   checkLoginError();

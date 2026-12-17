@@ -30,6 +30,8 @@ builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlServer(connectionString
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<BudgetService>();
 builder.Services.AddScoped<EmailService>();
+builder.Services.AddScoped<TokenEncryptionService>();
+builder.Services.AddScoped<GoogleGmailService>();
 
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {

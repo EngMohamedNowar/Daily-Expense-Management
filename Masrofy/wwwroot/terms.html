@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Terms of Service — Masrofy</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
+  <link rel="stylesheet" href="/tokens.css">
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    .legal-container {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: var(--space-6) var(--space-4);
+    }
+    .legal-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: var(--r-xl);
+      padding: var(--space-6);
+      box-shadow: var(--shadow-2);
+    }
+    .legal-card h1 {
+      font-size: clamp(1.75rem, 1.5rem + 1vw, 2.25rem);
+      font-weight: 800;
+      color: var(--tx);
+      margin-bottom: var(--space-3);
+      padding-bottom: var(--space-3);
+      border-bottom: 2px solid var(--accent);
+    }
+    .legal-meta {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      margin-bottom: var(--space-6);
+    }
+    .legal-card h2 {
+      font-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+      font-weight: 700;
+      color: var(--tx);
+      margin-top: var(--space-6);
+      margin-bottom: var(--space-3);
+      padding-left: var(--space-3);
+      border-left: 4px solid var(--accent);
+    }
+    .legal-card h3 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: var(--tx);
+      margin-top: var(--space-5);
+      margin-bottom: var(--space-2);
+    }
+    .legal-card p { margin-bottom: var(--space-4); line-height: 1.7; }
+    .legal-card ul { margin: var(--space-2) 0 var(--space-4) var(--space-5); }
+    .legal-card li { margin-bottom: var(--space-2); line-height: 1.6; }
+    .legal-card a { color: var(--accent); text-decoration: none; }
+    .legal-card a:hover { text-decoration: underline; }
+    .legal-notice {
+      background: var(--accent-soft);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--r-m);
+      padding: var(--space-4);
+      margin: var(--space-5) 0;
+    }
+    .legal-notice strong { color: var(--accent-ink); }
+    .legal-warn {
+      background: var(--warning-soft);
+      border: 1px solid color-mix(in srgb, var(--warning) 50%, transparent);
+      border-radius: var(--r-m);
+      padding: var(--space-4);
+      margin: var(--space-5) 0;
+    }
+    .legal-warn strong { color: var(--warning-ink); }
+    .legal-footer {
+      margin-top: var(--space-7);
+      padding-top: var(--space-5);
+      border-top: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      text-align: center;
+    }
+    code { background: var(--bg-tertiary); padding: 2px 6px; border-radius: var(--r-s); font-size: 0.9em; }
+  </style>
+</head>
+<body>
+  <div class="legal-container">
+    <div class="legal-card">
+      <h1>Terms of Service</h1>
+      <p class="legal-meta">Last updated: <span id="date"></span> | <a href="/privacy">Privacy Policy</a> | <a href="/delete-data">Data Deletion</a></p>
+
+      <div class="legal-notice">
+        <strong>By using Masrofy, you agree to these terms.</strong> If you don't agree, please don't use the service.
+      </div>
+
+      <h2>1. What Is Masrofy?</h2>
+      <p>Masrofy is a <strong>self-hosted personal and family expense tracking application</strong>. You run it on your own server (or hosting provider). It helps you manage monthly income, expenses, budgets, recurring commitments, and family sharing — with optional Gmail integration for sending email reports.</p>
+
+      <h2>2. Your Responsibilities</h2>
+      <ul>
+        <li><strong>Self-hosting:</strong> You are responsible for hosting, securing, and maintaining your Masrofy instance (server, database, SSL, backups)</li>
+        <li><strong>Data control:</strong> You own all data in your database. We (the developers) have <strong>zero access</strong> to your instance or data</li>
+        <li><strong>Compliance:</strong> You must comply with applicable laws (GDPR, CCPA, etc.) for your users' data</li>
+        <li><strong>Credentials:</strong> Keep your Google OAuth Client Secret, SMTP passwords, and encryption keys secure</li>
+      </ul>
+
+      <h2>3. Acceptable Use</h2>
+      <p>You agree not to use Masrofy for:</p>
+      <ul>
+        <li>Illegal activities or financial fraud</li>
+        <li>Spam, phishing, or unsolicited bulk email (via Gmail integration)</li>
+        <li>Violating Google's <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">API Services User Data Policy</a></li>
+        <li>Attempting to access other users' data or instances</li>
+        <li>Reverse engineering the license (Masrofy is MIT-licensed — see GitHub)</li>
+      </ul>
+
+      <h2>4. Gmail Integration Terms</h2>
+      <div class="legal-warn">
+        <strong>Important:</strong> When you connect Gmail, you are granting Masrofy permission to <strong>send emails on your behalf</strong> using Google's <code>gmail.send</code> scope.
+      </div>
+      <ul>
+        <li>You must have a valid Google account</li>
+        <li>You authorize Masrofy to use your OAuth tokens solely for sending emails <em>you trigger</em> (budget alerts, reports, family summaries)</li>
+        <li>You can revoke access anytime in Google Account settings or Masrofy Settings</li>
+        <li>We do not read, store, or analyze your Gmail content — only send</li>
+        <li>Your use must comply with <a href="https://workspace.google.com/terms/user_features.html" target="_blank" rel="noopener">Google Workspace Terms</a> and <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">API Services User Data Policy</a></li>
+      </ul>
+
+      <h2>5. Family Sharing</h2>
+      <ul>
+        <li>Family creators can invite members via join codes</li>
+        <li>All members see shared budget data (income, expenses, budgets)</li>
+        <li>Creators can remove members; members can leave anytime</li>
+        <li>You are responsible for only sharing with trusted individuals</li>
+      </ul>
+
+      <h2>6. No Warranty</h2>
+      <p>Masrofy is provided <strong>"AS IS"</strong> without warranty of any kind — express or implied — including merchantability, fitness for a particular purpose, or non-infringement. We don't guarantee:</p>
+      <ul>
+        <li>Uninterrupted or error-free operation</li>
+        <li>Accuracy of calculations (verify critical financial data independently)</li>
+        <li>Compatibility with all hosting environments</li>
+        <li>Gmail API availability (subject to Google's quotas &amp; policies)</li>
+      </ul>
+
+      <h2>7. Limitation of Liability</h2>
+      <p>To the maximum extent permitted by law, the authors/contributors shall not be liable for any indirect, incidental, special, consequential, or punitive damages — including loss of data, profits, or business — arising from your use or inability to use Masrofy.</p>
+
+      <h2>8. Open Source License</h2>
+      <p>Masrofy is licensed under the <strong>MIT License</strong>. You are free to use, modify, and distribute it. See <a href="https://github.com/EngMohamedNowar/Daily-Expense-Management/blob/main/LICENSE" target="_blank" rel="noopener">GitHub repository</a> for full license text.</p>
+
+      <h2>9. Third-Party Services</h2>
+      <p>Masrofy integrates with (but is not affiliated with):</p>
+      <ul>
+        <li><strong>Google OAuth / Gmail API</strong> — governed by <a href="https://developers.google.com/terms" target="_blank" rel="noopener">Google Terms</a></li>
+        <li><strong>Your SMTP provider</strong> — for verification/reset emails (if configured)</li>
+        <li><strong>SQL Server / SQLite</strong> — your database choice</li>
+      </ul>
+
+      <h2>10. Updates to Terms</h2>
+      <p>We may update these terms. The "Last updated" date above will change. Continued use after changes constitutes acceptance. For self-hosted instances, you control when/if you update.</p>
+
+      <h2>11. Termination</h2>
+      <p>You may stop using Masrofy anytime by deleting your instance. Your data remains in your database until you delete it.</p>
+
+      <h2>12. Governing Law</h2>
+      <p>These terms are governed by the laws of <strong>Egypt</strong> (developer's jurisdiction), without regard to conflict-of-law principles.</p>
+
+      <h2>13. Contact</h2>
+      <p>Questions: <a href="mailto:mohamednowar2002@gmail.com">mohamednowar2002@gmail.com</a></p>
+
+      <div class="legal-footer">
+        Masrofy — Daily Expense Management | <a href="/">Home</a> | <a href="/privacy">Privacy</a> | <a href="/delete-data">Delete Data</a>
+      </div>
+    </div>
+  </div>
+  <script>document.getElementById('date').textContent = new Date().toLocaleDateString('en-US', {year:'numeric', month:'long', day:'numeric'});</script>
+</body>
+</html>
