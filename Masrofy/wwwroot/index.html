@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#1d4ed8">
+    <meta name="theme-color" content="#5b8def">
     <meta name="description" content="مصاريفي — تتبع المصاريف والميزانية الشهرية ببساطة">
     <title>مصاريفي</title>
     <!-- Google Search Console verification - replace with your actual code -->
@@ -11,6 +11,10 @@
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/icon.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
+    <link rel="stylesheet" href="/tokens.css">
     <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -46,10 +50,14 @@
         <div class="card">
             <div class="logo-big">✉️</div>
             <h1 data-i18n="verify.title">أكّد إيميلك</h1>
-            <p class="verify-body" data-i18n="verify.body">ابعتنا رابط التأكيد على إيميلك — تحقق من الوارد أو السبام.</p>
+            <p class="verify-body" data-i18n="verify.body">ابعتنا كود التحقق على إيميلك — أدخل الكود أدناه.</p>
+            <div id="otpInputGroup" class="otp-input-group">
+                <input type="text" id="otpInput" maxlength="6" pattern="\d{6}" inputmode="numeric" autocomplete="one-time-code" placeholder="••••••" aria-label="Verification code">
+            </div>
             <p class="ok-msg" id="verifyMsg" role="status"></p>
             <div class="form-actions">
-                <button id="verifyResend" class="btn" type="button" data-i18n="verify.resend">إعادة إرسال رابط التأكيد</button>
+                <button id="verifySubmit" class="btn" type="button" data-i18n="verify.submit">تأكيد</button>
+                <button id="verifyResend" class="btn" type="button" data-i18n="verify.resend">إعادة إرسال الكود</button>
                 <button id="verifyLogout" class="btn ghost" type="button" data-i18n="verify.logout">تسجيل الخروج</button>
             </div>
             <button type="button" class="lang-toggle login-lang langToggle" data-i18n-aria="lang.switch" aria-label="تغيير اللغة">EN</button>
@@ -57,6 +65,11 @@
     </div>
 
     <div id="toast" role="status" hidden></div>
+
+    <!-- Offline banner -->
+    <div id="offlineBanner" class="offline-banner hidden" role="status" aria-live="polite">
+        <span data-i18n="offline.banner">📴 أنت غير متصل بالإنترنت — سيتم مزامنة التغييرات عند العودة</span>
+    </div>
 
     <div id="catMenuBack" class="cat-menu-back" hidden></div>
     <div id="catMenu" class="cat-menu" role="menu" hidden>
@@ -71,6 +84,49 @@
             <button type="button" id="confirmCancel" class="btn ghost sm" data-i18n="form.cancel">إلغاء</button>
             <button type="button" id="confirmOk" class="btn danger-solid sm" data-i18n="confirm.yes">تأكيد</button>
         </div>
+    </div>
+
+    <!-- Goal dialog: savings-goal editor + micro goals add/edit (replaces native prompt()) -->
+    <div id="goalBack" class="confirm-back" hidden></div>
+    <div id="goalDlg" class="confirm-dlg goal-dlg" role="dialog" aria-modal="true" aria-labelledby="goalTitle" hidden>
+        <h2 id="goalTitle" class="goal-dlg-title" data-i18n="savings.editorTitle">تعديل هدف التوفير</h2>
+        <form id="goalForm" novalidate>
+            <div class="field" id="goalNameField">
+                <label for="goalName" id="goalNameLbl" data-i18n="microGoals.nameLabel">اسم الهدف</label>
+                <input type="text" id="goalName" maxlength="60" autocomplete="off">
+            </div>
+            <div class="field" id="goalAmountField">
+                <label for="goalAmount" id="goalAmountLbl" data-i18n="microGoals.amountLabel">المبلغ المستهدف</label>
+                <input type="number" id="goalAmount" min="0" step="any" inputmode="decimal" placeholder="0">
+            </div>
+            <div class="field" id="goalDateField">
+                <label for="goalDate" id="goalDateLbl" data-i18n="microGoals.dateLabel">تاريخ الاستهداف</label>
+                <input type="date" id="goalDate">
+            </div>
+            <!-- Icon & Color picker for micro goals -->
+            <div class="field mg-icon-color-row" id="goalIconColorField" hidden>
+                <label id="goalIconColorLbl" data-i18n="microGoals.iconLabel">الأيقونة واللون</label>
+                <div class="mg-icon-picker">
+                    <label class="mg-icon-preview" for="goalIconInput" aria-label="اختر أيقونة">
+                        <span id="goalIconPreview" aria-hidden="true">🎯</span>
+                        <input type="text" id="goalIconInput" class="mg-icon-input" maxlength="2" placeholder="🎯" aria-hidden="true">
+                    </label>
+                </div>
+                <div class="mg-color-options" id="goalColorOptions" role="radiogroup" aria-label="اختر لون الهدف"></div>
+            </div>
+            <div class="field" id="goalSavedField" hidden>
+                <label for="goalAddSaved" data-i18n="microGoals.addSaved">أضف إلى المدخر</label>
+                <input type="number" id="goalAddSaved" min="0" step="any" inputmode="decimal" placeholder="0">
+            </div>
+            <p class="goal-hint" id="goalHint" data-i18n="savings.autoHint"></p>
+            <p class="err goal-err" id="goalErr" hidden></p>
+            <div class="confirm-acts goal-acts">
+                <button type="button" id="goalDelete" class="btn danger-solid sm" data-i18n="confirm.delete" hidden>حذف</button>
+                <button type="button" id="goalReset" class="btn ghost sm" data-i18n="savings.resetAuto" hidden>استخدام الهدف التلقائي</button>
+                <button type="button" id="goalCancel" class="btn ghost sm" data-i18n="form.cancel">إلغاء</button>
+                <button type="submit" id="goalSave" class="btn sm" data-i18n="form.save">حفظ</button>
+            </div>
+        </form>
     </div>
 
     <div id="monthPopBack" class="month-pop-back" hidden></div>
@@ -105,7 +161,7 @@
         </div>
     </div>
 
-    <main class="wrap" id="main">
+    <main class="wrap" id="main" data-page="home">
 
         <!-- Header -->
         <header class="top" id="topBar">
@@ -139,21 +195,27 @@
                 <div class="act-group">
                     <button class="icon-btn theme-btn" id="themeBtn" type="button" data-i18n-aria="theme.switch" data-i18n-title="theme.switch" aria-label="تغيير المظهر" title="تغيير المظهر">🌗</button>
                     <button class="icon-btn lang-toggle langToggle" data-i18n-aria="lang.switch" aria-label="تغيير اللغة" title="تغيير اللغة">EN</button>
+                    <button class="balance-blur-btn" id="balanceBlurBtn" type="button" aria-label="إخفاء الأرصدة" title="إخفاء الأرصدة" aria-pressed="false">👁</button>
                     <button class="icon-btn logout-btn" id="logout" data-i18n-title="header.logoutTitle" data-i18n-aria="header.logout" title="خروج" aria-label="تسجيل الخروج"><svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></button>
                 </div>
             </div>
         </header>
 
+        <!-- ================= HOME PAGE ================= -->
+        <div class="page" id="pageHome" data-page="home">
+
         <!-- Hero summary -->
         <section class="hero" id="hero" data-i18n-aria="hero.aria" aria-label="ملخص الشهر">
             <div class="h-top">
-                <p class="h-label" id="heroLabel">المتاح للصرف</p>
+                <p class="h-label" id="heroLabel" data-i18n="hero.available">رصيد هذا الشهر</p>
                 <div class="h-badges">
                     <span class="h-user" id="heroUser" hidden><span class="hu-ava" id="huAva" aria-hidden="true"></span><span class="hu-name" id="huName"></span></span>
                     <span class="h-status" id="heroStatus" hidden></span>
                 </div>
             </div>
-            <p class="h-main" id="heroMain">—<span id="heroCur"></span></p>
+            <div class="h-main-row">
+                <p class="h-main" id="heroMain">-<span id="heroCur"></span></p>
+            </div>
             <div class="h-row">
                 <div class="h-cell"><small data-i18n="hero.spent">المصروف</small><b id="hSpent">—</b></div>
                 <div class="h-cell"><small data-i18n="hero.expected">التوفير المتوقع</small><b id="hSaved">—</b></div>
@@ -170,11 +232,54 @@
             </div>
         </section>
 
-        <!-- Tip -->
+        <!-- Tip (single merged budget alert) -->
         <div class="tip" id="tip" role="status"><span class="t-ico">💡</span><span id="tipText"></span></div>
 
         <!-- Stats -->
         <div class="grid" id="stats" aria-live="polite"></div>
+
+        <!-- Predictive alerts (category pace warnings - never a second "over budget" line) -->
+        <div id="predictiveAlertsSection"></div>
+
+        <!-- Quick add expense -->
+        <section class="card" id="add">
+            <h2><span id="expFormTitle">تسجيل مصروف</span><span class="hint" data-i18n="form.quick">سريع ⚡</span></h2>
+            <div class="chips" id="catChips" role="listbox" data-i18n-aria="cats.aria" aria-label="نوع المصروف"></div>
+            <div class="cat-hint-row">
+                <p class="cat-hint" data-i18n="cats.tip">اضغط مطوّلاً أو كليك يمين على التصنيف للخيارات</p>
+                <button type="button" id="catManageBtn" class="cat-manage-btn" data-i18n="cats.manage">إدارة</button>
+            </div>
+            <div class="cat-add-row" id="catAddRow" hidden>
+                <input id="catNew" maxlength="40" data-i18n-ph="cats.namePh" data-i18n-aria="cats.namePh" placeholder="اسم التصنيف" aria-label="اسم التصنيف">
+                <button id="catAddSave" class="btn soft sm" type="button" data-i18n="form.add">إضافة</button>
+                <button id="catAddCancel" class="btn ghost sm" type="button" data-i18n="form.cancel">إلغاء</button>
+            </div>
+            <p class="err" id="catErr" role="status"></p>
+            <input type="hidden" id="ecat" value="طعام">
+            <div class="row" style="margin-top:16px">
+                <div class="field"><label for="eamt" data-i18n="form.amount">المبلغ</label><input type="number" id="eamt" min="0" inputmode="decimal" placeholder="0" required></div>
+                <div class="field"><label for="edate" data-i18n="form.date">التاريخ</label><input type="date" id="edate"></div>
+                <div class="field"><label for="enote" data-i18n="form.note">ملاحظة</label><input id="enote" data-i18n-ph="form.optional" placeholder="اختياري" maxlength="200"></div>
+            </div>
+            <div class="quick-amts" id="quickAmts" role="group" data-i18n-aria="form.quickAmts" aria-label="مبالغ سريعة">
+                <button type="button" class="q-amt" data-qamt="50">+50</button>
+                <button type="button" class="q-amt" data-qamt="100">+100</button>
+                <button type="button" class="q-amt" data-qamt="200">+200</button>
+                <button type="button" class="q-amt" data-qamt="500">+500</button>
+                <button type="button" class="q-amt q-repeat" id="repeatLast" hidden>↻ <span data-i18n="form.repeatLast">تكرار الأخير</span></button>
+            </div>
+            <div class="form-actions">
+                <button id="eadd" class="btn">إضافة مصروف</button>
+                <button id="ecancel" class="btn ghost" data-i18n="form.cancel" hidden>إلغاء</button>
+            </div>
+        </section>
+
+        <!-- Weekly Summary & Streak -->
+        <div id="weeklySummarySection"></div>
+        <div id="streakSection"></div>
+
+        <!-- Savings Goal -->
+        <div id="savingsGoalSection"></div>
 
         <!-- Advanced Calendar -->
         <section class="card cal-sec" id="calendarSec" data-i18n-aria="cal.aria" aria-label="تقويم المصاريف والالتزامات الشهري">
@@ -234,39 +339,6 @@
 
         <div class="dash-cols">
             <div class="dash-col dash-main">
-                <!-- Quick add expense -->
-                <section class="card" id="add">
-                    <h2><span id="expFormTitle">تسجيل مصروف</span><span class="hint" data-i18n="form.quick">سريع ⚡</span></h2>
-                    <div class="chips" id="catChips" role="listbox" data-i18n-aria="cats.aria" aria-label="نوع المصروف"></div>
-                    <div class="cat-hint-row">
-                        <p class="cat-hint" data-i18n="cats.tip">اضغط مطوّلاً أو كليك يمين على التصنيف للخيارات</p>
-                        <button type="button" id="catManageBtn" class="cat-manage-btn" data-i18n="cats.manage">إدارة</button>
-                    </div>
-                    <div class="cat-add-row" id="catAddRow" hidden>
-                        <input id="catNew" maxlength="40" data-i18n-ph="cats.namePh" data-i18n-aria="cats.namePh" placeholder="اسم التصنيف" aria-label="اسم التصنيف">
-                        <button id="catAddSave" class="btn soft sm" type="button" data-i18n="form.add">إضافة</button>
-                        <button id="catAddCancel" class="btn ghost sm" type="button" data-i18n="form.cancel">إلغاء</button>
-                    </div>
-                    <p class="err" id="catErr" role="status"></p>
-                    <input type="hidden" id="ecat" value="طعام">
-                    <div class="row" style="margin-top:12px">
-                        <div class="field"><label for="eamt" data-i18n="form.amount">المبلغ</label><input type="number" id="eamt" min="0" inputmode="decimal" placeholder="0" required></div>
-                        <div class="field"><label for="edate" data-i18n="form.date">التاريخ</label><input type="date" id="edate"></div>
-                        <div class="field"><label for="enote" data-i18n="form.note">ملاحظة</label><input id="enote" data-i18n-ph="form.optional" placeholder="اختياري" maxlength="200"></div>
-                    </div>
-                    <div class="quick-amts" id="quickAmts" role="group" data-i18n-aria="form.quickAmts" aria-label="مبالغ سريعة">
-                        <button type="button" class="q-amt" data-qamt="50">+50</button>
-                        <button type="button" class="q-amt" data-qamt="100">+100</button>
-                        <button type="button" class="q-amt" data-qamt="200">+200</button>
-                        <button type="button" class="q-amt" data-qamt="500">+500</button>
-                        <button type="button" class="q-amt q-repeat" id="repeatLast" hidden>↻ <span data-i18n="form.repeatLast">تكرار الأخير</span></button>
-                    </div>
-                    <div class="form-actions">
-                        <button id="eadd" class="btn">إضافة مصروف</button>
-                        <button id="ecancel" class="btn ghost" data-i18n="form.cancel" hidden>إلغاء</button>
-                    </div>
-                </section>
-
                 <!-- Expenses -->
                 <section class="card" id="expenses">
                     <h2><span data-i18n="expenses.title">مصاريف الشهر</span> <span class="count-pill" id="expCount">0</span></h2>
@@ -295,8 +367,8 @@
                     <div class="chart" id="chart" role="img" data-i18n-aria="chart.aria" aria-label="رسم بياني للمصاريف الشهرية"></div>
                     <div id="chartInfo" class="chart-info" aria-live="polite" data-i18n="chart.tapHint">اضغط أو مرّر على شهر للتفاصيل</div>
                     <div class="legend">
-                        <span><i style="background:var(--bd2)"></i><span data-i18n="chart.income">الدخل</span></span>
-                        <span><i style="background:var(--ac)"></i><span data-i18n="chart.spent">المصروف</span></span>
+                        <span><i style="background:var(--ok)"></i><span data-i18n="chart.income">الدخل</span></span>
+                        <span><i style="background:var(--tx2)"></i><span data-i18n="chart.spent">المصروف</span></span>
                         <span><i style="background:var(--bad)"></i><span data-i18n="chart.over">تجاوز</span></span>
                     </div>
                 </section>
@@ -309,6 +381,11 @@
                 </section>
             </div>
         </div>
+
+        </div><!-- /#pageHome -->
+
+        <!-- ================= PLANNING PAGE ================= -->
+        <div class="page" id="pagePlan" data-page="plan" hidden>
 
         <div class="plan-cols" id="planCols">
             <!-- Budgets -->
@@ -354,6 +431,11 @@
                 </div>
             </section>
         </div>
+
+        </div><!-- /#pagePlan -->
+
+        <!-- ================= SETTINGS PAGE ================= -->
+        <div class="page" id="pageSettings" data-page="settings" hidden>
 
         <!-- Settings -->
         <section class="card" id="settings">
@@ -424,7 +506,7 @@
                 <p class="ok-msg" id="gmailMsg" role="status"></p>
                 <div id="gmailAccounts" class="gmail-accounts-list"></div>
                 <div class="sep"></div>
-                <div class="form-actions"><button id="logoutAll" class="btn ghost" type="button" data-i18n="settings.logoutAll">تسجيل الخروج من كل الأجهزة</button></div>
+                <div class="form-actions"><button id="logoutAll" class="btn ghost warn-soft" type="button" data-i18n="settings.logoutAll">تسجيل الخروج من كل الأجهزة</button></div>
                 <p class="hint" data-i18n="settings.logoutAllHint">ينهي كل الجلسات على كل الأجهزة</p>
             </details>
 
@@ -453,6 +535,8 @@
             </details>
         </section>
 
+        </div><!-- /#pageSettings -->
+
         <footer class="credit">
             <a class="brand-credit" href="https://engmohamednowar.github.io/portfolio/" target="_blank" rel="noopener noreferrer" dir="ltr" aria-label="Developed by Eng. Mohamed Nowar — Nowar.dev">
                 <span class="nw-logo" aria-hidden="true">MN</span>
@@ -480,6 +564,79 @@
             <a href="#settings" data-nav><svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg><span data-i18n="nav.settings">إعدادات</span></a>
         </div>
     </nav>
+
+    <!-- Quick Add Bottom Sheet -->
+    <div id="sheetBack" class="sheet-back" hidden></div>
+    <div id="quickAddSheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <header class="sheet-header">
+            <h2 id="sheetTitle" data-i18n="sheet.addExpense">تسجيل مصروف</h2>
+            <button type="button" class="icon-btn" id="sheetClose" aria-label="إغلاق"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+        </header>
+        <div class="sheet-body">
+            <!-- Category chips -->
+            <div class="sheet-section">
+                <label class="sheet-label" data-i18n="cats.aria">نوع المصروف</label>
+                <div class="chips" id="sheetCatChips" role="listbox" aria-label="نوع المصروف"></div>
+            </div>
+
+            <!-- Amount with custom numpad -->
+            <div class="sheet-section">
+                <label class="sheet-label" data-i18n="form.amount">المبلغ</label>
+                <div class="amount-display" id="sheetAmountDisplay">
+                    <span class="amount-value" id="sheetAmountValue">0</span>
+                    <span class="amount-currency" id="sheetAmountCurrency"></span>
+                </div>
+                <div class="numpad" id="sheetNumpad" role="group" aria-label="لوحة الأرقام">
+                    <button type="button" class="numpad-key" data-key="1"><span>1</span></button>
+                    <button type="button" class="numpad-key" data-key="2"><span>2</span></button>
+                    <button type="button" class="numpad-key" data-key="3"><span>3</span></button>
+                    <button type="button" class="numpad-key" data-key="4"><span>4</span></button>
+                    <button type="button" class="numpad-key" data-key="5"><span>5</span></button>
+                    <button type="button" class="numpad-key" data-key="6"><span>6</span></button>
+                    <button type="button" class="numpad-key" data-key="7"><span>7</span></button>
+                    <button type="button" class="numpad-key" data-key="8"><span>8</span></button>
+                    <button type="button" class="numpad-key" data-key="9"><span>9</span></button>
+                    <button type="button" class="numpad-key" data-key="0"><span>0</span></button>
+                    <button type="button" class="numpad-key" data-key="00"><span>00</span></button>
+                    <button type="button" class="numpad-key numpad-backspace" data-key="backspace" aria-label="حذف"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/></svg></button>
+                    <button type="button" class="numpad-key numpad-decimal" data-key="." aria-label="فاصلة"><span>.</span></button>
+                </div>
+            </div>
+
+            <!-- Smart date picker -->
+            <div class="sheet-section">
+                <label class="sheet-label" data-i18n="form.date">التاريخ</label>
+                <div class="date-chips" id="sheetDateChips" role="group" aria-label="اختيار سريع للتاريخ">
+                    <button type="button" class="date-chip" data-date="today" data-i18n="sheet.today">اليوم</button>
+                    <button type="button" class="date-chip" data-date="yesterday" data-i18n="sheet.yesterday">أمس</button>
+                    <button type="button" class="date-chip" data-date="custom" data-i18n="sheet.custom">تاريخ آخر</button>
+                </div>
+                <input type="date" id="sheetDate" class="date-input" hidden>
+            </div>
+
+            <!-- Note -->
+            <div class="sheet-section">
+                <label class="sheet-label" data-i18n="form.note">ملاحظة</label>
+                <input type="text" id="sheetNote" class="sheet-input" maxlength="200" placeholder="اختياري">
+            </div>
+
+            <!-- Quick amounts for this category -->
+            <div class="sheet-section" id="sheetQuickAmtsSection" hidden>
+                <label class="sheet-label" data-i18n="form.quickAmts">مبالغ سريعة</label>
+                <div class="quick-amts" id="sheetQuickAmts" role="group" aria-label="مبالغ سريعة"></div>
+            </div>
+
+            <!-- Recurring suggestion -->
+            <div class="sheet-section" id="sheetRecurringSection" hidden>
+                <div class="recurring-suggestion" id="sheetRecurringSuggestion"></div>
+            </div>
+        </div>
+        <footer class="sheet-footer">
+            <button type="button" class="btn ghost" id="sheetCancel" data-i18n="form.cancel">إلغاء</button>
+            <button type="button" class="btn" id="sheetSave">إضافة مصروف</button>
+        </footer>
+    </div>
 
     <script src="/app.js" defer></script>
 </body>
