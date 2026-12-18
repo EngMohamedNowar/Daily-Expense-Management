@@ -33,6 +33,37 @@ public class BudgetServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task AddExpense_WithSameClientKey_IsIdempotent()
+    {
+        var request = new ExpenseRequest(250, "طعام", Day(2026, 11, 5), "Lunch", "device-key-1");
+        await _svc.AddExpenseAsync(_uid, request, _ct);
+        await _svc.AddExpenseAsync(_uid, request, _ct);
+        var data = await _svc.GetMonthAsync(_uid, "2026-11", _ct);
+        Assert.Single(data.Expenses);
+    }
+
+    [Fact]
+    public async Task RecurringExpense_IsLoggedOnceAfterItsDueDay()
+    {
+        var now = DateTime.UtcNow;
+        var month = new DateOnly(now.Year, now.Month, 1);
+        _db.Db.RecurringExpenses.Add(new RecurringExpense
+        {
+            UserId = _uid, Name = "Monthly pass", Amount = 125, Cat = "مواصلات",
+            Day = Math.Max(1, now.Day - 1), StartsOn = month
+        });
+        await _db.Db.SaveChangesAsync(_ct);
+
+        var first = await _svc.GetMonthAsync(_uid, month.ToString("yyyy-MM"), _ct);
+        var second = await _svc.GetMonthAsync(_uid, month.ToString("yyyy-MM"), _ct);
+
+        Assert.Single(first.Expenses);
+        Assert.Single(second.Expenses);
+        Assert.Equal(125, second.Expenses[0].Amount);
+        Assert.Equal("Monthly pass", (await _svc.GetRecurringExpensesAsync(_uid, _ct)).Single().Name);
+    }
+
+    [Fact]
     public async Task UpdateExpense_ChangesValues()
     {
         await _svc.AddExpenseAsync(_uid, new ExpenseRequest(100, "طعام", Day(2026, 11, 5), null), _ct);
@@ -173,6 +204,33 @@ public class BudgetServiceTests : IDisposable
         Assert.Equal(300, hist[2].Spent);
         Assert.Equal(100, hist[1].Spent);
         Assert.Equal(0, hist[0].Spent);
+    }
+
+    [Fact]
+    public async Task Comparison_ReturnsCategorySpendChangeFromPreviousMonth()
+    {
+        var first = new DateOnly(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
+        var previous = first.AddMonths(-1);
+        await _svc.AddExpenseAsync(_uid, new ExpenseRequest(100, "طعام", previous.AddDays(4), null), _ct);
+        await _svc.AddExpenseAsync(_uid, new ExpenseRequest(120, "طعام", first.AddDays(4), null), _ct);
+
+        var comparison = await _svc.GetCategoryComparisonAsync(_uid, first.ToString("yyyy-MM"), _ct);
+
+        var food = Assert.Single(comparison);
+        Assert.Equal(100, food.Previous);
+        Assert.Equal(120, food.Current);
+        Assert.Equal(20, food.ChangePercent);
+    }
+
+    [Fact]
+    public async Task SavingsGoals_AreSavedAndUpdated()
+    {
+        var date = DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(3);
+        await _svc.AddSavingsGoalAsync(_uid, new SavingsGoalRequest("Emergency fund", 1000, 200, date), _ct);
+        var goal = Assert.Single(await _svc.GetSavingsGoalsAsync(_uid, _ct));
+        await _svc.UpdateSavingsGoalAsync(_uid, goal.Id,
+            new SavingsGoalRequest(goal.Name, goal.TargetAmount, 400, goal.TargetDate), _ct);
+        Assert.Equal(400, Assert.Single(await _svc.GetSavingsGoalsAsync(_uid, _ct)).SavedAmount);
     }
 
     [Fact]

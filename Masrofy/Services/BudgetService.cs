@@ -15,6 +15,7 @@ public class BudgetService(AppDbContext db)
         var from = ParseMonth(month);
         var to = from.AddMonths(1);
         var ids = await MemberIdsAsync(uid, ct);
+        await LogDueRecurringExpensesAsync(ids, month, ct);
 
         var own = await db.Settings.FirstOrDefaultAsync(s => s.UserId == uid, ct)
             ?? throw new AppException(401, "err.reauth");
@@ -112,8 +113,16 @@ public class BudgetService(AppDbContext db)
     public async Task AddExpenseAsync(int uid, ExpenseRequest r, CancellationToken ct)
     {
         ValidateExpense(r);
-        db.Expenses.Add(new Expense { UserId = uid, Amount = r.Amount, Cat = (r.Cat ?? "").Trim(), Date = r.Date, Note = (r.Note ?? "").Trim() });
-        await db.SaveChangesAsync(ct);
+        var clientKey = (r.ClientKey ?? "").Trim();
+        if (clientKey.Length > 64) throw new AppException(400, "err.invalidClientKey");
+        if (clientKey.Length > 0 && await db.Expenses.AnyAsync(e => e.UserId == uid && e.ClientKey == clientKey, ct)) return;
+        db.Expenses.Add(new Expense { UserId = uid, Amount = r.Amount, Cat = (r.Cat ?? "").Trim(), Date = r.Date, Note = (r.Note ?? "").Trim(), ClientKey = clientKey.Length > 0 ? clientKey : null });
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException)
+        {
+            foreach (var entry in db.ChangeTracker.Entries<Expense>().Where(e => e.State == EntityState.Added).ToList()) entry.State = EntityState.Detached;
+            if (clientKey.Length == 0 || !await db.Expenses.AsNoTracking().AnyAsync(e => e.UserId == uid && e.ClientKey == clientKey, ct)) throw;
+        }
     }
 
     public async Task UpdateExpenseAsync(int uid, int id, ExpenseRequest r, CancellationToken ct)
@@ -130,6 +139,130 @@ public class BudgetService(AppDbContext db)
 
     public Task<int> DeleteExpenseAsync(int uid, int id, CancellationToken ct) =>
         db.Expenses.Where(e => e.Id == id && e.UserId == uid).ExecuteDeleteAsync(ct);
+
+    public async Task<IReadOnlyList<RecurringExpenseDto>> GetRecurringExpensesAsync(int uid, CancellationToken ct)
+    {
+        return await db.RecurringExpenses.AsNoTracking().Where(r => r.UserId == uid)
+            .OrderBy(r => r.Name).Select(r => new RecurringExpenseDto(r.Id, r.Name, r.Amount, r.Cat, r.Note, r.Day, r.Active))
+            .ToListAsync(ct);
+    }
+
+    public async Task AddRecurringExpenseAsync(int uid, RecurringExpenseRequest request, CancellationToken ct)
+    {
+        CheckAmount(request.Amount);
+        var name = (request.Name ?? "").Trim();
+        var cat = (request.Cat ?? "").Trim();
+        var note = (request.Note ?? "").Trim();
+        if (name.Length is 0 or > 60) throw new AppException(400, "err.invalidRecurringName");
+        if (cat.Length is 0 or > 40) throw new AppException(400, "err.invalidCat");
+        if (note.Length > 200) throw new AppException(400, "err.noteTooLong");
+        if (request.Day is < 1 or > 31) throw new AppException(400, "err.invalidDay");
+        var nextMonth = new DateOnly(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1).AddMonths(1);
+        db.RecurringExpenses.Add(new RecurringExpense
+        {
+            UserId = uid, Name = name, Amount = request.Amount, Cat = cat, Note = note,
+            Day = request.Day, StartsOn = nextMonth
+        });
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<int> DeleteRecurringExpenseAsync(int uid, int id, CancellationToken ct) =>
+        await db.RecurringExpenses.Where(r => r.Id == id && r.UserId == uid).ExecuteDeleteAsync(ct);
+
+    public async Task<IReadOnlyList<SavingsGoalDto>> GetSavingsGoalsAsync(int uid, CancellationToken ct) =>
+        await db.SavingsGoals.AsNoTracking().Where(g => g.UserId == uid).OrderBy(g => g.TargetDate)
+            .Select(g => new SavingsGoalDto(g.Id, g.Name, g.TargetAmount, g.SavedAmount, g.TargetDate)).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<CategoryComparisonDto>> GetCategoryComparisonAsync(int uid, string month, CancellationToken ct)
+    {
+        var from = ParseMonth(month);
+        var previousFrom = from.AddMonths(-1);
+        var to = from.AddMonths(1);
+        var ids = await MemberIdsAsync(uid, ct);
+        var expenses = await db.Expenses.AsNoTracking().Where(e => ids.Contains(e.UserId) && e.Date >= previousFrom && e.Date < to)
+            .ToListAsync(ct);
+        var now = expenses.Where(e => e.Date >= from).GroupBy(e => e.Cat).ToDictionary(g => g.Key, g => g.Sum(e => e.Amount));
+        var before = expenses.Where(e => e.Date < from).GroupBy(e => e.Cat).ToDictionary(g => g.Key, g => g.Sum(e => e.Amount));
+        return now.Keys.Union(before.Keys).Select(cat =>
+        {
+            var current = now.GetValueOrDefault(cat);
+            var previous = before.GetValueOrDefault(cat);
+            var change = previous <= 0 ? (current > 0 ? 100 : 0) : (int)Math.Round((current - previous) / previous * 100m);
+            return new CategoryComparisonDto(cat, current, previous, change);
+        }).OrderByDescending(x => x.Current).ToList();
+    }
+
+    public async Task AddSavingsGoalAsync(int uid, SavingsGoalRequest request, CancellationToken ct)
+    {
+        ValidateSavingsGoal(request);
+        db.SavingsGoals.Add(new SavingsGoal
+        {
+            UserId = uid, Name = request.Name.Trim(), TargetAmount = request.TargetAmount,
+            SavedAmount = request.SavedAmount, TargetDate = request.TargetDate
+        });
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task UpdateSavingsGoalAsync(int uid, int id, SavingsGoalRequest request, CancellationToken ct)
+    {
+        ValidateSavingsGoal(request);
+        var goal = await db.SavingsGoals.FirstOrDefaultAsync(g => g.Id == id && g.UserId == uid, ct)
+            ?? throw new AppException(404, "err.notFound");
+        goal.Name = request.Name.Trim();
+        goal.TargetAmount = request.TargetAmount;
+        goal.SavedAmount = request.SavedAmount;
+        goal.TargetDate = request.TargetDate;
+        await db.SaveChangesAsync(ct);
+    }
+
+    public Task<int> DeleteSavingsGoalAsync(int uid, int id, CancellationToken ct) =>
+        db.SavingsGoals.Where(g => g.Id == id && g.UserId == uid).ExecuteDeleteAsync(ct);
+
+    private static void ValidateSavingsGoal(SavingsGoalRequest request)
+    {
+        var name = (request.Name ?? "").Trim();
+        if (name.Length is 0 or > 60) throw new AppException(400, "err.invalidGoalName");
+        if (request.TargetAmount <= 0 || request.TargetAmount > 1_000_000_000m)
+            throw new AppException(400, "err.invalidGoalAmount");
+        if (request.SavedAmount < 0 || request.SavedAmount > 1_000_000_000m)
+            throw new AppException(400, "err.invalidSavedAmount");
+        if (request.TargetDate < DateOnly.FromDateTime(DateTime.UtcNow))
+            throw new AppException(400, "err.invalidGoalDate");
+    }
+
+    private async Task LogDueRecurringExpensesAsync(IReadOnlyCollection<int> memberIds, string month, CancellationToken ct)
+    {
+        var currentMonth = DateTime.UtcNow.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        if (!StringComparer.Ordinal.Equals(month, currentMonth)) return;
+        var first = ParseMonth(month);
+        var lastDay = first.AddMonths(1).AddDays(-1).Day;
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var templates = await db.RecurringExpenses.AsNoTracking()
+            .Where(r => memberIds.Contains(r.UserId) && r.Active && r.StartsOn <= today)
+            .OrderBy(r => r.Id).ToListAsync(ct);
+        if (templates.Count == 0) return;
+        var ids = templates.Select(r => r.Id).ToList();
+        var logged = await db.RecurringExpenseLogs.AsNoTracking()
+            .Where(l => ids.Contains(l.RecurringExpenseId) && l.Month == month)
+            .Select(l => l.RecurringExpenseId).ToListAsync(ct);
+        var alreadyLogged = logged.ToHashSet();
+        foreach (var recurring in templates)
+        {
+            if (alreadyLogged.Contains(recurring.Id)) continue;
+            var dueDay = Math.Min(recurring.Day, lastDay);
+            if (today.Day < dueDay) continue;
+            var date = new DateOnly(first.Year, first.Month, dueDay);
+            db.Expenses.Add(new Expense { UserId = recurring.UserId, Amount = recurring.Amount, Cat = recurring.Cat, Note = recurring.Note, Date = date });
+            db.RecurringExpenseLogs.Add(new RecurringExpenseLog { RecurringExpenseId = recurring.Id, Month = month, ExpenseDate = date });
+            try { await db.SaveChangesAsync(ct); }
+            catch (DbUpdateException)
+            {
+                // A concurrent dashboard request can win the unique (template, month) log.
+                foreach (var entry in db.ChangeTracker.Entries().Where(e => e.State == EntityState.Added).ToList()) entry.State = EntityState.Detached;
+                if (!await db.RecurringExpenseLogs.AsNoTracking().AnyAsync(l => l.RecurringExpenseId == recurring.Id && l.Month == month, ct)) throw;
+            }
+        }
+    }
 
     public async Task AddFixedAsync(int uid, FixedRequest r, CancellationToken ct)
     {

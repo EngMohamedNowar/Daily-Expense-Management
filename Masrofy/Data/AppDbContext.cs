@@ -10,6 +10,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Family> Families => Set<Family>();
     public DbSet<Settings> Settings => Set<Settings>();
     public DbSet<Expense> Expenses => Set<Expense>();
+    public DbSet<RecurringExpense> RecurringExpenses => Set<RecurringExpense>();
+    public DbSet<RecurringExpenseLog> RecurringExpenseLogs => Set<RecurringExpenseLog>();
+    public DbSet<SavingsGoal> SavingsGoals => Set<SavingsGoal>();
     public DbSet<FixedItem> Fixed => Set<FixedItem>();
     public DbSet<FixedPayment> Payments => Set<FixedPayment>();
     public DbSet<CategoryBudget> CategoryBudgets => Set<CategoryBudget>();
@@ -38,6 +41,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<Expense>().Property(e => e.Cat).HasMaxLength(40);
         b.Entity<Expense>().Property(e => e.Note).HasMaxLength(200);
         b.Entity<Expense>().Property(e => e.Amount).HasPrecision(18, 2);
+        b.Entity<Expense>().Property(e => e.ClientKey).HasMaxLength(64);
+        b.Entity<Expense>().HasIndex(e => new { e.UserId, e.ClientKey }).IsUnique().HasFilter("[ClientKey] IS NOT NULL");
+        b.Entity<RecurringExpense>().HasIndex(r => r.UserId);
+        b.Entity<RecurringExpense>().Property(r => r.Name).HasMaxLength(60);
+        b.Entity<RecurringExpense>().Property(r => r.Cat).HasMaxLength(40);
+        b.Entity<RecurringExpense>().Property(r => r.Note).HasMaxLength(200);
+        b.Entity<RecurringExpense>().Property(r => r.Amount).HasPrecision(18, 2);
+        b.Entity<RecurringExpenseLog>().HasIndex(l => new { l.RecurringExpenseId, l.Month }).IsUnique();
+        b.Entity<RecurringExpenseLog>().Property(l => l.Month).HasMaxLength(7);
+        b.Entity<RecurringExpense>().HasMany(r => r.Logs).WithOne(l => l.RecurringExpense)
+            .HasForeignKey(l => l.RecurringExpenseId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<SavingsGoal>().HasIndex(g => g.UserId);
+        b.Entity<SavingsGoal>().Property(g => g.Name).HasMaxLength(60);
+        b.Entity<SavingsGoal>().Property(g => g.TargetAmount).HasPrecision(18, 2);
+        b.Entity<SavingsGoal>().Property(g => g.SavedAmount).HasPrecision(18, 2);
         b.Entity<FixedItem>().HasIndex(f => f.UserId);
         b.Entity<FixedItem>().Property(f => f.Name).HasMaxLength(60);
         b.Entity<FixedItem>().Property(f => f.Amount).HasPrecision(18, 2);

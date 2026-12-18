@@ -79,6 +79,41 @@ public class Expense
     public string Cat { get; set; } = "";
     public DateOnly Date { get; set; }
     public string Note { get; set; } = "";
+    public string? ClientKey { get; set; }
+}
+
+public class RecurringExpense
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public string Name { get; set; } = "";
+    public decimal Amount { get; set; }
+    public string Cat { get; set; } = "";
+    public string Note { get; set; } = "";
+    public int Day { get; set; }
+    public DateOnly StartsOn { get; set; }
+    public bool Active { get; set; } = true;
+    public List<RecurringExpenseLog> Logs { get; set; } = [];
+}
+
+public class RecurringExpenseLog
+{
+    public int Id { get; set; }
+    public int RecurringExpenseId { get; set; }
+    public string Month { get; set; } = "";
+    public DateOnly ExpenseDate { get; set; }
+    public RecurringExpense? RecurringExpense { get; set; }
+}
+
+public class SavingsGoal
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public string Name { get; set; } = "";
+    public decimal TargetAmount { get; set; }
+    public decimal SavedAmount { get; set; }
+    public DateOnly TargetDate { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
 public class FixedItem

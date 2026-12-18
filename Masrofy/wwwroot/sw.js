@@ -1,5 +1,5 @@
-var CACHE = 'masrofy-v22';
-var ASSETS = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest', '/icon.svg', '/locales/ar.json', '/locales/en.json'];
+var CACHE = 'masrofy-v25';
+var ASSETS = ['/', '/index.html', '/tokens.css', '/styles.css', '/app.js', '/manifest.webmanifest', '/icon.svg', '/locales/ar.json', '/locales/en.json'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(
@@ -20,6 +20,14 @@ self.addEventListener('activate', function (e) {
       return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
   );
+});
+
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clients) {
+    for (var i = 0; i < clients.length; i++) if ('focus' in clients[i]) return clients[i].focus();
+    return self.clients.openWindow('/');
+  }));
 });
 
 self.addEventListener('fetch', function (e) {

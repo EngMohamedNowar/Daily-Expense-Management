@@ -81,6 +81,8 @@ public static class ApiEndpoints
             Results.Ok(await s.GetMonthAsync(Uid(u), month, ct)));
         api.MapGet("/history", async (int? months, ClaimsPrincipal u, BudgetService s, CancellationToken ct) =>
             Results.Ok(await s.GetHistoryAsync(Uid(u), months ?? 12, ct)));
+        api.MapGet("/comparison", async (string month, ClaimsPrincipal u, BudgetService s, CancellationToken ct) =>
+            Results.Ok(await s.GetCategoryComparisonAsync(Uid(u), month, ct)));
         api.MapPut("/settings", async (SettingsRequest r, ClaimsPrincipal u, BudgetService s, CancellationToken ct) =>
         { await s.UpdateSettingsAsync(Uid(u), r, ct); return Results.Ok(); });
 
@@ -102,6 +104,22 @@ public static class ApiEndpoints
         { await s.UpdateExpenseAsync(Uid(u), id, r, ct); return Results.Ok(); });
         api.MapDelete("/expenses/{id:int}", async (int id, ClaimsPrincipal u, BudgetService s, CancellationToken ct) =>
         { await s.DeleteExpenseAsync(Uid(u), id, ct); return Results.Ok(); });
+
+        api.MapGet("/recurring-expenses", async (ClaimsPrincipal u, BudgetService s, CancellationToken ct) =>
+            Results.Ok(await s.GetRecurringExpensesAsync(Uid(u), ct)));
+        api.MapPost("/recurring-expenses", async (RecurringExpenseRequest r, ClaimsPrincipal u, BudgetService s, CancellationToken ct) =>
+        { await s.AddRecurringExpenseAsync(Uid(u), r, ct); return Results.Ok(); });
+        api.MapDelete("/recurring-expenses/{id:int}", async (int id, ClaimsPrincipal u, BudgetService s, CancellationToken ct) =>
+        { await s.DeleteRecurringExpenseAsync(Uid(u), id, ct); return Results.Ok(); });
+
+        api.MapGet("/savings-goals", async (ClaimsPrincipal u, BudgetService s, CancellationToken ct) =>
+            Results.Ok(await s.GetSavingsGoalsAsync(Uid(u), ct)));
+        api.MapPost("/savings-goals", async (SavingsGoalRequest r, ClaimsPrincipal u, BudgetService s, CancellationToken ct) =>
+        { await s.AddSavingsGoalAsync(Uid(u), r, ct); return Results.Ok(); });
+        api.MapPut("/savings-goals/{id:int}", async (int id, SavingsGoalRequest r, ClaimsPrincipal u, BudgetService s, CancellationToken ct) =>
+        { await s.UpdateSavingsGoalAsync(Uid(u), id, r, ct); return Results.Ok(); });
+        api.MapDelete("/savings-goals/{id:int}", async (int id, ClaimsPrincipal u, BudgetService s, CancellationToken ct) =>
+        { await s.DeleteSavingsGoalAsync(Uid(u), id, ct); return Results.Ok(); });
 
         api.MapPost("/fixed", async (FixedRequest r, ClaimsPrincipal u, BudgetService s, CancellationToken ct) =>
         { await s.AddFixedAsync(Uid(u), r, ct); return Results.Ok(); });

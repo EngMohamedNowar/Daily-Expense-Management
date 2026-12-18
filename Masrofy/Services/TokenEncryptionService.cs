@@ -5,17 +5,43 @@ namespace Masrofy.Services;
 
 public sealed class TokenEncryptionService
 {
-    private readonly byte[] _key;
+    private readonly byte[]? _key;
+    private readonly string? _configurationError;
+    private readonly Exception? _configurationInner;
 
     public TokenEncryptionService(IConfiguration cfg)
     {
-        var base64Key = cfg["TOKEN_ENCRYPTION_KEY"] ?? cfg["TokenEncryption:Key"];
+        var base64Key = cfg["TOKEN_ENCRYPTION_KEY"];
         if (string.IsNullOrWhiteSpace(base64Key))
-            throw new InvalidOperationException("TOKEN_ENCRYPTION_KEY is not configured. Generate a 32-byte base64 key.");
+            base64Key = cfg["TokenEncryption:Key"];
 
-        _key = Convert.FromBase64String(base64Key);
-        if (_key.Length != 32)
-            throw new InvalidOperationException("TOKEN_ENCRYPTION_KEY must be 32 bytes (256 bits) base64-encoded.");
+        byte[]? key = null;
+        string? error = null;
+        Exception? inner = null;
+        if (string.IsNullOrWhiteSpace(base64Key))
+            error = "TOKEN_ENCRYPTION_KEY is not configured. Generate a 32-byte Base64 key before connecting or using Gmail accounts.";
+        else
+        {
+            try
+            {
+                key = Convert.FromBase64String(base64Key);
+                if (key.Length != 32)
+                {
+                    error = "TOKEN_ENCRYPTION_KEY must decode to exactly 32 bytes (256 bits). Generate a new 32-byte Base64 key.";
+                    key = null;
+                }
+            }
+            catch (FormatException ex)
+            {
+                error = "TOKEN_ENCRYPTION_KEY must be valid Base64 representing exactly 32 bytes. " +
+                    "Set it through user secrets or the TOKEN_ENCRYPTION_KEY environment variable.";
+                inner = ex;
+            }
+        }
+
+        _key = key;
+        _configurationError = error;
+        _configurationInner = inner;
     }
 
     public string Encrypt(string plaintext)
@@ -27,7 +53,7 @@ public sealed class TokenEncryptionService
         var ciphertext = new byte[plaintextBytes.Length];
         var tag = new byte[16];
 
-        using var aes = new AesGcm(_key, 16); // 16-byte tag
+        using var aes = new AesGcm(GetKey(), 16); // 16-byte tag
         aes.Encrypt(nonce, plaintextBytes, ciphertext, tag);
 
         // Combine: nonce (12) + ciphertext + tag
@@ -53,9 +79,12 @@ public sealed class TokenEncryptionService
         var tag = combined.AsSpan(12 + ciphertextLength, 16).ToArray();
         var plaintext = new byte[ciphertextLength];
 
-        using var aes = new AesGcm(_key, 16);
+        using var aes = new AesGcm(GetKey(), 16);
         aes.Decrypt(nonce, ciphertext, tag, plaintext);
 
         return System.Text.Encoding.UTF8.GetString(plaintext);
     }
+
+    private byte[] GetKey() => _key ?? throw new InvalidOperationException(
+        _configurationError ?? "TOKEN_ENCRYPTION_KEY is invalid.", _configurationInner);
 }

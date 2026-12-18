@@ -12,7 +12,9 @@ public record ForgotRequest(string? Email);
 public record MeDto(string Username, string? Email, bool EmailVerified, bool External, bool TwoFactor);
 public record TwoFactorSetupDto(string Secret, string OtpAuthUri);
 public record SettingsRequest(decimal Income, int SavePct, string? Currency);
-public record ExpenseRequest(decimal Amount, string Cat, DateOnly Date, string? Note);
+public record ExpenseRequest(decimal Amount, string Cat, DateOnly Date, string? Note, string? ClientKey = null);
+public record RecurringExpenseRequest(string Name, decimal Amount, string Cat, string? Note, int Day);
+public record SavingsGoalRequest(string Name, decimal TargetAmount, decimal SavedAmount, DateOnly TargetDate);
 public record FixedRequest(string Name, decimal Amount, int Day);
 public record CategoryBudgetRequest(string Cat, decimal Limit);
 public record IncomeEntryRequest(decimal Amount, DateOnly Date, string? Note);
@@ -26,6 +28,9 @@ public record GmailAccountDto(int Id, string GoogleEmail, bool NeedsReconnect, D
 public record SendEmailRequest(string To, string Subject, string HtmlBody, string? TextBody);
 
 public record ExpenseDto(int Id, decimal Amount, string Cat, DateOnly Date, string Note, string? User);
+public record RecurringExpenseDto(int Id, string Name, decimal Amount, string Cat, string Note, int Day, bool Active);
+public record SavingsGoalDto(int Id, string Name, decimal TargetAmount, decimal SavedAmount, DateOnly TargetDate);
+public record CategoryComparisonDto(string Cat, decimal Current, decimal Previous, int ChangePercent);
 public record FixedDto(int Id, string Name, decimal Amount, int Day, bool Paid, string? User);
 public record CategoryBudgetDto(string Cat, decimal Limit, decimal Spent);
 public record IncomeEntryDto(int Id, decimal Amount, DateOnly Date, string Note, string? User);

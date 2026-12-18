@@ -4,24 +4,25 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Terms of Service — Masrofy</title>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="/tokens.css">
   <link rel="stylesheet" href="/styles.css">
   <style>
     .legal-container {
-      max-width: 800px;
-      margin: 0 auto;
-      padding: var(--space-6) var(--space-4);
+      width: 100%;
+      max-width: 820px;
+      margin-inline: auto;
+      padding: var(--space-4) var(--space-3);
     }
     .legal-card {
       background: var(--bg-secondary);
       border: 1px solid var(--border);
       border-radius: var(--r-xl);
-      padding: var(--space-6);
+      padding: var(--space-4);
       box-shadow: var(--shadow-2);
     }
     .legal-card h1 {
-      font-size: clamp(1.75rem, 1.5rem + 1vw, 2.25rem);
+      font-size: clamp(1.5rem, 1.25rem + 1.2vw, 2.25rem);
       font-weight: 800;
       color: var(--tx);
       margin-bottom: var(--space-3);
@@ -31,29 +32,34 @@
     .legal-meta {
       color: var(--text-muted);
       font-size: 0.9rem;
-      margin-bottom: var(--space-6);
+      margin-bottom: var(--space-5);
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      align-items: center;
     }
     .legal-card h2 {
-      font-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+      font-size: clamp(1.15rem, 1.05rem + 0.5vw, 1.5rem);
       font-weight: 700;
       color: var(--tx);
       margin-top: var(--space-6);
       margin-bottom: var(--space-3);
-      padding-left: var(--space-3);
-      border-left: 4px solid var(--accent);
+      padding-inline-start: var(--space-3);
+      border-inline-start: 4px solid var(--accent);
     }
     .legal-card h3 {
-      font-size: 1.1rem;
+      font-size: 1.05rem;
       font-weight: 600;
       color: var(--tx);
       margin-top: var(--space-5);
       margin-bottom: var(--space-2);
     }
     .legal-card p { margin-bottom: var(--space-4); line-height: 1.7; }
-    .legal-card ul { margin: var(--space-2) 0 var(--space-4) var(--space-5); }
+    .legal-card ul { margin: var(--space-2) 0 var(--space-4); padding-inline-start: var(--space-5); }
     .legal-card li { margin-bottom: var(--space-2); line-height: 1.6; }
-    .legal-card a { color: var(--accent); text-decoration: none; }
-    .legal-card a:hover { text-decoration: underline; }
+    .legal-card a { color: var(--accent); text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; padding-inline: 2px; transition: color var(--dur) var(--ease); }
+    .legal-card a:hover { color: var(--accent-hover); text-decoration: underline; }
+    .legal-card p a, .legal-card li a { min-height: 0; display: inline; }
     .legal-notice {
       background: var(--accent-soft);
       border: 1px solid var(--border-strong);
@@ -77,15 +83,24 @@
       color: var(--text-muted);
       font-size: 0.9rem;
       text-align: center;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: var(--space-2);
     }
-    code { background: var(--bg-tertiary); padding: 2px 6px; border-radius: var(--r-s); font-size: 0.9em; }
+    code { background: var(--bg-tertiary); padding: 2px 6px; border-radius: var(--r-s); font-size: 0.9em; overflow-wrap: anywhere; }
+    @media (min-width: 768px) {
+      .legal-container { padding: var(--space-6) var(--space-4); }
+      .legal-card { padding: var(--space-6); }
+    }
   </style>
 </head>
 <body>
   <div class="legal-container">
     <div class="legal-card">
       <h1>Terms of Service</h1>
-      <p class="legal-meta">Last updated: <span id="date"></span> | <a href="/privacy">Privacy Policy</a> | <a href="/delete-data">Data Deletion</a></p>
+      <p class="legal-meta">Last updated: <span id="date"></span> | <a href="/privacy.html">Privacy Policy</a> | <a href="/delete-data.html">Data Deletion</a></p>
 
       <div class="legal-notice">
         <strong>By using Masrofy, you agree to these terms.</strong> If you don't agree, please don't use the service.
@@ -168,7 +183,7 @@
       <p>Questions: <a href="mailto:mohamednowar2002@gmail.com">mohamednowar2002@gmail.com</a></p>
 
       <div class="legal-footer">
-        Masrofy — Daily Expense Management | <a href="/">Home</a> | <a href="/privacy">Privacy</a> | <a href="/delete-data">Delete Data</a>
+        Masrofy — Daily Expense Management | <a href="/">Home</a> | <a href="/privacy.html">Privacy</a> | <a href="/delete-data.html">Delete Data</a>
       </div>
     </div>
   </div>
